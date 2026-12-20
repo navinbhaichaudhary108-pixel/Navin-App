@@ -119,7 +119,12 @@ data class AppCopy(
     val plannerWeeklyLabel: String,
     val notesPrintLayoutLabel: String,
     val chatPlaceholderHint: String,
-    val chatEmptyHint: String
+    val chatEmptyHint: String,
+    val studyHubTitle: String,
+    val studyHubSubtitle: String,
+    val groupLearning: String,
+    val groupPractice: String,
+    val groupPlanning: String
 )
 
 fun appCopyFor(language: AppLanguage): AppCopy = when (language) {
@@ -237,7 +242,12 @@ fun appCopyFor(language: AppLanguage): AppCopy = when (language) {
         plannerWeeklyLabel = "સાપ્તાહિક",
         notesPrintLayoutLabel = "પ્રિન્ટ-તૈયાર લેઆઉટ પૂર્વાવલોકન",
         chatPlaceholderHint = "ચીફ ઓર્કેસ્ટ્રેટર માટે તમારો પ્રશ્ન લખો...",
-        chatEmptyHint = "તમારો પરીક્ષા પ્રશ્ન લખો અને ૧૦ નિષ્ણાત એજન્ટોની મદદ મેળવો."
+        chatEmptyHint = "તમારો પરીક્ષા પ્રશ્ન લખો અને ૧૦ નિષ્ણાત એજન્ટોની મદદ મેળવો.",
+        studyHubTitle = "અભ્યાસ હબ",
+        studyHubSubtitle = "નોટ્સ, પ્રેક્ટિસ, કરંટ અફેર્સ અને આયોજન",
+        groupLearning = "અભ્યાસ અને નોટ્સ",
+        groupPractice = "પ્રેક્ટિસ અને ટેસ્ટ",
+        groupPlanning = "આયોજન અને વિશ્લેષણ"
     )
     AppLanguage.HI -> AppCopy(
         appName = "Navin App",
@@ -353,7 +363,12 @@ fun appCopyFor(language: AppLanguage): AppCopy = when (language) {
         plannerWeeklyLabel = "साप्ताहिक",
         notesPrintLayoutLabel = "प्रिंट-अनुकूल लेआउट पूर्वावलोकन",
         chatPlaceholderHint = "चीफ़ ऑर्केस्ट्रेटर के लिए अपना प्रश्न लिखें...",
-        chatEmptyHint = "अपना परीक्षा प्रश्न लिखें और 10 विशेषज्ञ एजेंटों की सहायता पाएं।"
+        chatEmptyHint = "अपना परीक्षा प्रश्न लिखें और 10 विशेषज्ञ एजेंटों की सहायता पाएं।",
+        studyHubTitle = "अध्ययन हब",
+        studyHubSubtitle = "नोट्स, अभ्यास, करंट अफेयर्स और योजना",
+        groupLearning = "अध्ययन और नोट्स",
+        groupPractice = "अभ्यास और टेस्ट",
+        groupPlanning = "योजना और विश्लेषण"
     )
     AppLanguage.EN -> AppCopy(
         appName = "Navin App",
@@ -469,7 +484,12 @@ fun appCopyFor(language: AppLanguage): AppCopy = when (language) {
         plannerWeeklyLabel = "Weekly",
         notesPrintLayoutLabel = "Printable Layout Preview",
         chatPlaceholderHint = "Enter a query for the Chief Orchestrator...",
-        chatEmptyHint = "Ask any exam question to route across all 10 specialist agents."
+        chatEmptyHint = "Ask any exam question to route across all 10 specialist agents.",
+        studyHubTitle = "Study Hub",
+        studyHubSubtitle = "Notes, practice, current affairs & planning",
+        groupLearning = "Learning & Notes",
+        groupPractice = "Practice & Tests",
+        groupPlanning = "Planning & Analytics"
     )
 }
 
