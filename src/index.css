@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+body {
+  font-family: 'Noto Sans Gujarati', 'Noto Sans Devanagari', 'Inter', sans-serif;
+  margin: 0;
+}
