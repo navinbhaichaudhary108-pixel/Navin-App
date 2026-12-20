@@ -47,7 +47,7 @@ object IntentClassifier {
         val langRes = LanguageDetector.resolve(cleaned, languagePreference, appDefaultLanguage)
         val detectedExam = detectExamTrack(lower) ?: currentExamTrack
         val subject = detectSubject(lower)
-        val requestedCount = countRegex.find(lower)?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(1, 50)
+        val requestedCount = countRegex.find(lower)?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(1, 100)
 
         if (cleaned.length < 3 || isGreetingOrAmbiguous(lower)) {
             return RoutingPlan(

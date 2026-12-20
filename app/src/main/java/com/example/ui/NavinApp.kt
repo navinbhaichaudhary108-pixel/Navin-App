@@ -372,7 +372,12 @@ fun NavinApp(viewModel: NavinViewModel) {
                                     onSelectFontScale = viewModel::selectFontScale,
                                     onSelectExamTrack = viewModel::selectExamTrack,
                                     onSelectModel = viewModel::selectGeminiModel,
-                                    onToggleOfflineCache = viewModel::setOfflineCacheEnabled
+                                    onToggleOfflineCache = viewModel::setOfflineCacheEnabled,
+                                    memoryRecords = specState.memoryRecords,
+                                    onAddMemory = { type, value ->
+                                        specialistsViewModel.addStudentMemory(type, value, state.examTrack, state.language)
+                                    },
+                                    onDeleteMemory = specialistsViewModel::deleteStudentMemory
                                 )
                             }
                             composable(

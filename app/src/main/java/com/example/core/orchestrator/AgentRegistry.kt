@@ -120,7 +120,7 @@ object AgentRegistry {
                 description = "Trend analysis backed only by verified PYQ records"
             ),
             operationalStatus = OperationalStatus.OPERATIONAL,
-            statusNote = "Live (Phase 3): Analyzes real imported PYQs from uploaded PDFs. Refuses to fabricate PYQs.",
+            statusNote = "Live: Analyzes real imported PYQs from uploaded PDFs or JSON/CSV. Refuses to fabricate PYQs.",
             errorHandlingPolicy = "Return honest empty-state notice when no verified papers are imported."
         ),
         SpecialistAgentSpec(
@@ -164,7 +164,7 @@ object AgentRegistry {
                 description = "Current affairs items with verification metadata"
             ),
             operationalStatus = OperationalStatus.OPERATIONAL,
-            statusNote = "Live (Phase 3): Grounded via Firebase AI Logic Google Search with real source URLs and deduplication.",
+            statusNote = "Live: Grounded via Firebase AI Logic Google Search with real source URLs, official priority, and deduplication.",
             errorHandlingPolicy = "Flag missing grounding citations explicitly; never invent recent headlines or URLs."
         ),
         SpecialistAgentSpec(
@@ -208,7 +208,7 @@ object AgentRegistry {
                 description = "Timed examination session state"
             ),
             operationalStatus = OperationalStatus.OPERATIONAL,
-            statusNote = "Live (Phase 3): Generates 25/50/100-question tests with timer, negative marking, and Firestore attempt saving.",
+            statusNote = "Live: Generates 25/50/100-question tests with timer, negative marking, and Firestore attempt saving.",
             errorHandlingPolicy = "Batch generation in chunks of 10 with deduplication; report partial errors honestly."
         ),
         SpecialistAgentSpec(
@@ -230,7 +230,7 @@ object AgentRegistry {
                 description = "Verified performance breakdown"
             ),
             operationalStatus = OperationalStatus.OPERATIONAL,
-            statusNote = "Live (Phase 3): Computes real accuracy, timing, weak/strong subjects, and trends from submitted attempts.",
+            statusNote = "Live: Computes real accuracy, timing, weak/strong subjects, and trends from submitted attempts.",
             errorHandlingPolicy = "Report empty state honestly when no attempts exist; never fabricate student scores."
         ),
         SpecialistAgentSpec(
@@ -252,7 +252,7 @@ object AgentRegistry {
                 description = "Grounded document summary"
             ),
             operationalStatus = OperationalStatus.OPERATIONAL,
-            statusNote = "Live (Phase 3): Extracts PDF text on-device with pdfbox-android, chunks by page, and answers with citations.",
+            statusNote = "Live: Extracts embedded PDF text on-device, runs GU/HI/EN OCR when needed, chunks by page, and answers with citations.",
             errorHandlingPolicy = "Mark scanned/image PDFs as requiring OCR; never claim unextracted PDFs are processed."
         ),
         SpecialistAgentSpec(

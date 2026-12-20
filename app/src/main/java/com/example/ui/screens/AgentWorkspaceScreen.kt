@@ -237,9 +237,9 @@ fun AgentWorkspaceScreen(
                                     }
                                     val registrySpec = AgentRegistry.getByAppAgentId(agentId)
                                     val statusLabel = when {
-                                        agentId.isOrchestrator -> "LIVE • PHASE 3"
+                                        agentId.isOrchestrator -> "LIVE • 10/10 AGENTS"
                                         registrySpec?.operationalStatus?.isOperationalInPhase2 == true -> "OPERATIONAL"
-                                        else -> "NOT CONNECTED"
+                                        else -> "UNAVAILABLE"
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(50),
@@ -435,7 +435,7 @@ fun AgentWorkspaceScreen(
                                     )
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(onClick = { onCountChange(draft.selectedCount - 5) }) {
-                                            Icon(Icons.Rounded.Remove, contentDescription = null)
+                                            Icon(Icons.Rounded.Remove, contentDescription = "Decrease count")
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
@@ -449,7 +449,7 @@ fun AgentWorkspaceScreen(
                                             )
                                         }
                                         IconButton(onClick = { onCountChange(draft.selectedCount + 5) }) {
-                                            Icon(Icons.Rounded.Add, contentDescription = null)
+                                            Icon(Icons.Rounded.Add, contentDescription = "Increase count")
                                         }
                                     }
                                 }
@@ -593,7 +593,7 @@ fun AgentWorkspaceScreen(
                                     agentCopy.outputSchemaFields.forEachIndexed { idx, field ->
                                         val comma = if (idx < agentCopy.outputSchemaFields.lastIndex) "," else ""
                                         Text(
-                                            text = "  \"$field\": \"<phase_2_server>\"$comma",
+                                            text = "  \"$field\": \"<json_value>\"$comma",
                                             style = MaterialTheme.typography.bodySmall,
                                             fontFamily = FontFamily.Monospace,
                                             color = MaterialTheme.colorScheme.primary

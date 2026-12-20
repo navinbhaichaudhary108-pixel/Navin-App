@@ -12,14 +12,16 @@ data class GroundedKnowledgeAnswer(
     val infoAvailable: Boolean,
     val matchedChunks: List<KnowledgeChunkDoc>,
     val modelUsed: String,
-    val fallbackUsed: Boolean
+    val fallbackUsed: Boolean,
+    val retrievalMode: String = "lexical" // "lexical" | "hybrid_semantic"
 )
 
 /**
- * Specialist Agent 5: Knowledge Base Agent.
- * Retrieves relevant passages from real processed PDF chunks (Gujarati, Hindi, English),
- * answers strictly using retrieved context, cites exact page references,
- * and honestly reports when information is unavailable.
+ * Specialist Agent 5: Knowledge Base Agent (Phase 4 upgraded).
+ * - Hybrid Unicode lexical scoring (Gujarati, Hindi, English) + optional semantic reranking
+ *   via Firebase AI Logic for cross-lingual and conceptual retrieval.
+ * - Strictly grounded Q&A with exact document + page citations.
+ * - Actively rejects unsupported answers when passages lack the requested information.
  */
 class KnowledgeBaseAgent(
     private val aiGateway: OrchestratorAiGateway
@@ -32,16 +34,22 @@ class KnowledgeBaseAgent(
     ): List<KnowledgeChunkDoc> {
         if (allChunks.isEmpty()) return emptyList()
         val queryTokens = tokenize(query)
+        val phraseLower = query.trim().lowercase()
         if (queryTokens.isEmpty()) return allChunks.take(topK)
 
         return allChunks
             .map { chunk ->
                 val chunkTextLower = chunk.text.lowercase()
                 val chunkTokens = tokenize(chunk.text)
+                val metaText = "${chunk.subject} ${chunk.topic}".lowercase()
                 var score = 0
+                if (phraseLower.length >= 6 && chunkTextLower.contains(phraseLower)) {
+                    score += 8
+                }
                 queryTokens.forEach { qt ->
                     if (qt in chunkTokens) score += 3
                     else if (chunkTextLower.contains(qt)) score += 1
+                    if (metaText.contains(qt)) score += 2
                 }
                 chunk to score
             }
@@ -51,18 +59,63 @@ class KnowledgeBaseAgent(
             .map { it.first }
     }
 
+    /**
+     * Semantic passage selector for cross-lingual or paraphrased queries when lexical match
+     * misses conceptually relevant chunks. Falls back gracefully on quota or network error.
+     */
+    suspend fun semanticSelectChunks(
+        query: String,
+        candidates: List<KnowledgeChunkDoc>,
+        topK: Int = 4
+    ): List<KnowledgeChunkDoc> {
+        if (candidates.isEmpty()) return emptyList()
+        val bounded = candidates.take(18)
+        val catalog = bounded.mapIndexed { idx, ch ->
+            "[$idx] p.${ch.pageNumber} (${ch.subject}): ${ch.text.take(260).replace('\n', ' ')}"
+        }.joinToString("\n")
+
+        val prompt = buildString {
+            appendLine("SEMANTIC RETRIEVAL TASK:")
+            appendLine("Select up to $topK passage indices that directly help answer the STUDENT QUESTION (supports cross-lingual GU/HI/EN matching).")
+            appendLine("Return ONLY indices in JSON key 'summary' separated by commas (example: '2,0,5'), or 'NONE' if no passage is relevant.")
+            appendLine("QUESTION: $query")
+            appendLine("PASSAGES:\n$catalog")
+        }
+
+        return runCatching {
+            val res = aiGateway.generateStructuredJson(
+                prompt = prompt,
+                systemInstruction = "You are a strict semantic passage ranker. Output 'NONE' if unrelated. Never hallucinate indices.",
+                responseSchemaType = StructuredSchemaType.AGENT_OUTPUT
+            )
+            val summary = JSONObject(res.rawJson).optString("summary").trim()
+            if (summary.equals("NONE", ignoreCase = true) || summary.isBlank()) {
+                emptyList()
+            } else {
+                Regex("\\d+").findAll(summary)
+                    .mapNotNull { it.value.toIntOrNull() }
+                    .distinct()
+                    .filter { it in bounded.indices }
+                    .take(topK)
+                    .map { bounded[it] }
+                    .toList()
+            }
+        }.getOrDefault(emptyList())
+    }
+
     suspend fun answerFromDocuments(
         query: String,
         documents: List<KnowledgeDocumentDoc>,
         chunks: List<KnowledgeChunkDoc>,
-        language: AppLanguage
+        language: AppLanguage,
+        enableSemanticFallback: Boolean = true
     ): GroundedKnowledgeAnswer {
         val processedDocs = documents.filter { it.processingStatus == "processed" }.associateBy { it.id }
         if (processedDocs.isEmpty() || chunks.isEmpty()) {
             val msg = when (language) {
                 AppLanguage.GU -> "હજી કોઈ પ્રોસેસ્ડ PDF દસ્તાવેજ ઉપલબ્ધ નથી. કૃપા કરીને PDF Knowledge Base મોડ્યુલમાં PDF અપલોડ કરો."
                 AppLanguage.HI -> "अभी कोई प्रोसेस्ड PDF दस्तावेज़ उपलब्ध नहीं है। कृपया PDF Knowledge Base मॉड्यूल में PDF अपलोड करें।"
-                AppLanguage.EN -> "No processed PDF documents are available yet. Upload a selectable-text PDF in PDF Knowledge Base first."
+                AppLanguage.EN -> "No processed PDF documents are available yet. Upload a selectable-text or scannable PDF in PDF Knowledge Base first."
             }
             return GroundedKnowledgeAnswer(
                 answer = msg,
@@ -74,16 +127,24 @@ class KnowledgeBaseAgent(
             )
         }
 
-        val relevant = retrieveRelevantChunks(query, chunks.filter { it.documentId in processedDocs })
-            .ifEmpty {
-                // Broad summarization requests can inspect initial chunks of the latest processed doc
-                val lower = query.lowercase()
-                if (lower.contains("summarize") || lower.contains("summary") || lower.contains("સારાંશ") || lower.contains("सारांश")) {
-                    chunks.filter { it.documentId in processedDocs }.take(4)
-                } else {
-                    emptyList()
-                }
+        val scopedChunks = chunks.filter { it.documentId in processedDocs }
+        var retrievalMode = "lexical"
+        var relevant = retrieveRelevantChunks(query, scopedChunks)
+
+        if (relevant.isEmpty() && enableSemanticFallback) {
+            val semantic = semanticSelectChunks(query, scopedChunks)
+            if (semantic.isNotEmpty()) {
+                relevant = semantic
+                retrievalMode = "hybrid_semantic"
             }
+        }
+
+        if (relevant.isEmpty()) {
+            val lower = query.lowercase()
+            if (lower.contains("summarize") || lower.contains("summary") || lower.contains("સારાંશ") || lower.contains("सारांश")) {
+                relevant = scopedChunks.take(4)
+            }
+        }
 
         if (relevant.isEmpty()) {
             val msg = when (language) {
@@ -97,7 +158,8 @@ class KnowledgeBaseAgent(
                 infoAvailable = false,
                 matchedChunks = emptyList(),
                 modelUsed = "retrieval_only",
-                fallbackUsed = false
+                fallbackUsed = false,
+                retrievalMode = retrievalMode
             )
         }
 
@@ -114,8 +176,8 @@ class KnowledgeBaseAgent(
         val prompt = buildString {
             appendLine("STRICT GROUNDING TASK:")
             appendLine("Answer the user's question using ONLY the PDF excerpts provided below.")
-            appendLine("If the answer is not in the excerpts, explicitly state that the information is unavailable in the uploaded document.")
-            appendLine("Always mention the page number(s) referenced. Write in ${language.englishName}.")
+            appendLine("If the excerpts do NOT contain the answer, respond with summary starting with '[NOT_IN_DOCUMENT]' and explain briefly.")
+            appendLine("Always mention exact page number(s). Write in ${language.englishName}.")
             appendLine("EXCERPTS:\n$contextBlock")
             appendLine("QUESTION:\n$query")
         }
@@ -128,6 +190,26 @@ class KnowledgeBaseAgent(
         val obj = JSONObject(res.rawJson)
         val summary = obj.optString("summary").trim()
         val body = obj.optString("body").trim()
+        val unsupported = summary.contains("[NOT_IN_DOCUMENT]", ignoreCase = true) ||
+            body.contains("[NOT_IN_DOCUMENT]", ignoreCase = true)
+
+        if (unsupported) {
+            val cleanedMsg = when (language) {
+                AppLanguage.GU -> "અપલોડ કરેલા PDF માં આ પ્રશ્નનો સ્પષ્ટ જવાબ મળ્યો નથી."
+                AppLanguage.HI -> "अपलोड किए गए PDF में इस प्रश्न का स्पष्ट उत्तर नहीं मिला।"
+                AppLanguage.EN -> "The uploaded PDF passages do not contain enough evidence to answer this question."
+            }
+            return GroundedKnowledgeAnswer(
+                answer = cleanedMsg,
+                citations = emptyList(),
+                infoAvailable = false,
+                matchedChunks = emptyList(),
+                modelUsed = res.modelUsed,
+                fallbackUsed = res.fallbackUsed,
+                retrievalMode = retrievalMode
+            )
+        }
+
         val answerText = buildString {
             if (summary.isNotBlank()) appendLine(summary)
             if (body.isNotBlank()) {
@@ -144,7 +226,8 @@ class KnowledgeBaseAgent(
             infoAvailable = true,
             matchedChunks = relevant,
             modelUsed = res.modelUsed,
-            fallbackUsed = res.fallbackUsed
+            fallbackUsed = res.fallbackUsed,
+            retrievalMode = retrievalMode
         )
     }
 

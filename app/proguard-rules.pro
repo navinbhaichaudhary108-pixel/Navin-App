@@ -1,21 +1,46 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Navin App R8 / ProGuard keep rules for release builds
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve line numbers for readable release crash stack traces
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Firestore reflective model deserialization (keep constructors and fields)
+-keep class com.example.core.orchestrator.*Doc { *; }
+-keep class com.example.core.specialists.*Doc { *; }
+-keep class com.example.core.specialists.*Item { *; }
+-keep class com.example.core.model.** { *; }
+-keepclassmembers class * {
+    @com.google.firebase.firestore.DocumentId <fields>;
+    @com.google.firebase.firestore.PropertyName <fields>;
+    @com.google.firebase.firestore.PropertyName <methods>;
+    @com.google.firebase.firestore.ServerTimestamp <fields>;
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Firebase Auth, App Check, AI Logic & Play Services Credentials
+-keep class com.google.firebase.appcheck.** { *; }
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-dontwarn com.google.errorprone.annotations.**
+
+# pdfbox-android (uses reflective font/cmap loading)
+-keep class com.tom_roush.pdfbox.** { *; }
+-keep class com.tom_roush.fontbox.** { *; }
+-keep class com.tom_roush.harmony.** { *; }
+-dontwarn org.bouncycastle.**
+-dontwarn org.apache.commons.**
+-dontwarn com.gemalto.jp2.**
+
+# OkHttp / Retrofit / Moshi
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-keep class retrofit2.** { *; }
+-keepclasseswithmembers class * {
+    @retrofit2.http.* <methods>;
+}
+-keepclassmembers class * {
+    @com.squareup.moshi.Json <fields>;
+}
+-keep class com.squareup.moshi.** { *; }
+
+# Keep BuildConfig fields cleanly
+-keep class com.example.BuildConfig { *; }

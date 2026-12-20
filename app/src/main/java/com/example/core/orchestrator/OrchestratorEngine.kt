@@ -14,8 +14,10 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.util.UUID
 
@@ -57,7 +59,8 @@ class OrchestratorEngine(
     private val specialistsRepo: SpecialistsRepository? = null,
     private val searchGateway: GroundedSearchGateway? = null,
     private val maxRetries: Int = 2,
-    private val taskTimeoutMs: Long = OrchestratorAiGateway.PRIMARY_TIMEOUT_MS
+    private val taskTimeoutMs: Long = OrchestratorAiGateway.PRIMARY_TIMEOUT_MS,
+    private val retryBackoffMs: Long = 350L
 ) {
     private val pyqAgent = PyqAnalysisAgent(aiGateway)
     private val mockTestAgent = MockTestAgent(aiGateway)
@@ -259,7 +262,7 @@ class OrchestratorEngine(
             responseText = synthesis.text,
             expectedLanguage = responseLang,
             mcqs = synthesis.mcqs,
-            sourcesProvided = emptyList(),
+            sourcesProvided = synthesis.sources,
             involvedNotConnectedAgents = notConnectedAgents
         )
 
@@ -437,7 +440,8 @@ class OrchestratorEngine(
                         modelUsed = ans.modelUsed,
                         fallbackUsed = ans.fallbackUsed,
                         retriesUsed = 0,
-                        durationMs = System.currentTimeMillis() - startMs
+                        durationMs = System.currentTimeMillis() - startMs,
+                        sources = if (ans.infoAvailable) ans.citations else emptyList()
                     )
                 } catch (e: CancellationException) {
                     throw e
@@ -468,7 +472,8 @@ class OrchestratorEngine(
                         modelUsed = digest.modelUsed,
                         fallbackUsed = digest.fallbackUsed,
                         retriesUsed = 0,
-                        durationMs = System.currentTimeMillis() - startMs
+                        durationMs = System.currentTimeMillis() - startMs,
+                        sources = digest.verifiedSources.map { it.url }.filter { it.isNotBlank() }
                     )
                 } catch (e: CancellationException) {
                     throw e
@@ -479,11 +484,12 @@ class OrchestratorEngine(
             AgentRegistry.MOCK_TEST_AGENT -> {
                 return try {
                     val targetCount = when {
+                        (plan.requestedCount ?: 0) >= 100 -> 100
                         (plan.requestedCount ?: 0) >= 50 -> 50
                         else -> 25
                     }
                     val existingPyqs = if (!userId.isNullOrBlank()) specialistsRepo?.loadPyqQuestions(userId, plan.detectedExamTrack.id).orEmpty() else emptyList()
-                    // Chat preview creates a real 10-question blueprint fast (full 25/50/100 runner is inside Mock Test module)
+                    // Chat creates a 25-Q quick paper fast; full 25/50/100 timed papers are available in Practice -> Mock Test
                     val previewTest = mockTestAgent.generateMockTest(
                         title = "${plan.detectedExamTrack.shortCode} Quick Mock (${query.take(30)})",
                         examTrack = plan.detectedExamTrack,
@@ -495,10 +501,13 @@ class OrchestratorEngine(
                     if (!userId.isNullOrBlank()) {
                         specialistsRepo?.saveMockTest(userId, previewTest)
                     }
+                    val countNote = if (targetCount > 25) {
+                        " Requested $targetCount questions; generated a fast 25-Q preview here (use Practice → Mock Test for full 50/100-Q exams)."
+                    } else ""
                     AgentCallOutcome.Success(
                         agentId = spec.id,
                         summary = "${previewTest.questionCount}-Q mock test saved (+${previewTest.positiveMarks}/-${previewTest.negativeMarks})",
-                        body = "Created '${previewTest.title}' (${previewTest.questionCount} questions, ${previewTest.durationMinutes} min, +${previewTest.positiveMarks} / -${previewTest.negativeMarks} marking). Open the Practice → Mock Test module to take it with the live exam timer and automatic scoring (supports 25, 50, or 100 questions; requested: $targetCount).",
+                        body = "Created '${previewTest.title}' (${previewTest.questionCount} questions, ${previewTest.durationMinutes} min, +${previewTest.positiveMarks} / -${previewTest.negativeMarks} marking). Open Practice → Mock Test to take it with the live timer and automatic scoring.$countNote",
                         mcqs = emptyList(),
                         modelUsed = OrchestratorAiGateway.PRIMARY_MODEL_ID,
                         fallbackUsed = false,
@@ -519,8 +528,13 @@ class OrchestratorEngine(
 
         var lastError = "Unknown execution error."
         val allowedAttempts = maxRetries.coerceIn(0, spec.maxRetries) + 1
+        var attemptsUsed = 0
 
         for (attempt in 0 until allowedAttempts) {
+            attemptsUsed = attempt
+            if (attempt > 0 && retryBackoffMs > 0L) {
+                delay(retryBackoffMs * (1L shl (attempt - 1)).coerceAtMost(4L))
+            }
             try {
                 val aiRes = withTimeout(taskTimeoutMs.coerceAtLeast(1000L)) {
                     aiGateway.generateStructuredJson(
@@ -550,16 +564,48 @@ class OrchestratorEngine(
                     throw e
                 }
             } catch (e: Exception) {
-                lastError = "${spec.name} error: ${e.message ?: e.javaClass.simpleName}"
+                lastError = formatActionableError(spec.name, e)
+                if (!isRetryableError(e)) {
+                    break
+                }
             }
         }
 
         return AgentCallOutcome.Failure(
             agentId = spec.id,
             errorMessage = lastError,
-            retriesUsed = allowedAttempts - 1,
+            retriesUsed = attemptsUsed,
             durationMs = System.currentTimeMillis() - startMs
         )
+    }
+
+    internal fun isRetryableError(error: Throwable): Boolean {
+        val msg = error.message.orEmpty().lowercase()
+        val className = error.javaClass.simpleName.lowercase()
+        // Fail fast on quota/rate-limit, auth/security, invalid input, or non-transient schema errors
+        if (error is SecurityException || error is IllegalArgumentException || error is JSONException) return false
+        if (className.contains("quota") || className.contains("auth") || className.contains("permission")) return false
+        if (msg.contains("quota") || msg.contains("resource_exhausted") || msg.contains("429") ||
+            msg.contains("unauthorized") || msg.contains("unauthenticated") || msg.contains("403") ||
+            msg.contains("permission_denied") || msg.contains("invalid api") || msg.contains("app check")
+        ) {
+            return false
+        }
+        return true
+    }
+
+    private fun formatActionableError(agentName: String, error: Throwable): String {
+        val msg = error.message.orEmpty()
+        val lower = msg.lowercase()
+        return when {
+            lower.contains("quota") || lower.contains("resource_exhausted") || lower.contains("429") ->
+                "$agentName paused: API quota limit reached. Please wait a minute and retry."
+            lower.contains("app check") || lower.contains("unauthenticated") || lower.contains("403") ->
+                "$agentName blocked: Authentication or App Check verification failed."
+            error is JSONException ->
+                "$agentName returned malformed structured output."
+            else -> "$agentName error: ${msg.ifBlank { error.javaClass.simpleName }}"
+        }
     }
 
     private fun buildSpecialistPrompt(
@@ -673,6 +719,7 @@ class OrchestratorEngine(
     ): SynthesizedResult {
         val sections = mutableListOf<String>()
         val allMcqs = mutableListOf<GeneratedMcqItem>()
+        val allSources = mutableListOf<String>()
         val errors = mutableListOf<String>()
         var modelUsed = "none"
         var fallbackUsed = false
@@ -688,6 +735,7 @@ class OrchestratorEngine(
                     fallbackUsed = fallbackUsed || outcome.fallbackUsed
                     sections.add("### $specName\n${outcome.body}")
                     allMcqs.addAll(outcome.mcqs)
+                    allSources.addAll(outcome.sources)
                 }
                 is AgentCallOutcome.Failure -> {
                     failedCount++
@@ -712,6 +760,7 @@ class OrchestratorEngine(
         return SynthesizedResult(
             text = finalText,
             mcqs = allMcqs,
+            sources = allSources.distinct(),
             modelUsed = modelUsed,
             fallbackUsed = fallbackUsed,
             successCount = successCount,
@@ -730,9 +779,9 @@ class OrchestratorEngine(
     }
 
     private fun localizedNotConnectedTitle(lang: AppLanguage): String = when (lang) {
-        AppLanguage.GU -> "હજી જોડાયેલ નથી (Phase 3)"
-        AppLanguage.HI -> "अभी जुड़ा नहीं है (Phase 3)"
-        AppLanguage.EN -> "Not Yet Connected (Phase 3)"
+        AppLanguage.GU -> "હાલમાં ઉપલબ્ધ નથી"
+        AppLanguage.HI -> "वर्तमान में उपलब्ध नहीं है"
+        AppLanguage.EN -> "Unavailable"
     }
 
     private fun localizedMcqBatchNote(lang: AppLanguage, requested: Int, generated: Int): String = when (lang) {
@@ -762,7 +811,8 @@ class OrchestratorEngine(
             val modelUsed: String,
             val fallbackUsed: Boolean,
             val retriesUsed: Int,
-            val durationMs: Long
+            val durationMs: Long,
+            val sources: List<String> = emptyList()
         ) : AgentCallOutcome
 
         data class Failure(
@@ -781,6 +831,7 @@ class OrchestratorEngine(
     private data class SynthesizedResult(
         val text: String,
         val mcqs: List<GeneratedMcqItem>,
+        val sources: List<String>,
         val modelUsed: String,
         val fallbackUsed: Boolean,
         val successCount: Int,

@@ -746,9 +746,9 @@ fun AgentStatusLegendCard(appLanguage: AppLanguage) {
         ) {
             Text(
                 text = when (appLanguage) {
-                    AppLanguage.GU -> "Phase 3 એજન્ટ સ્થિતિ (10 વિશિષ્ટ એજન્ટો)"
-                    AppLanguage.HI -> "Phase 3 एजेंट स्थिति (10 विशेषज्ञ एजेंट)"
-                    AppLanguage.EN -> "Phase 3 Specialist Status (10/10 Agents Live)"
+                    AppLanguage.GU -> "વિશિષ્ટ એજન્ટ સ્થિતિ (10/10 એજન્ટો સક્રિય)"
+                    AppLanguage.HI -> "विशेषज्ञ एजेंट स्थिति (10/10 एजेंट सक्रिय)"
+                    AppLanguage.EN -> "Specialist Agent Status (10/10 Agents Live)"
                 },
                 style = MaterialTheme.typography.titleSmall
             )

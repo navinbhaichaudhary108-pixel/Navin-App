@@ -78,9 +78,9 @@ object ResponseVerifier {
             warnings.add("No live external citations attached; verify official syllabus/gazette facts before exams.")
         }
 
-        // 7. Honest notice when Phase 3 specialist is required
+        // 7. Honest notice when a specialist agent is unavailable
         if (involvedNotConnectedAgents.isNotEmpty()) {
-            warnings.add("Specialist module(s) pending Phase 3 integration: ${involvedNotConnectedAgents.joinToString(", ")}.")
+            warnings.add("Specialist module(s) currently unavailable: ${involvedNotConnectedAgents.joinToString(", ")}.")
         }
 
         val fatalFailure = (trimmed.length < 20 && mcqs.isEmpty()) || fabricatedClaimRisk || invalidMcqCount > 0

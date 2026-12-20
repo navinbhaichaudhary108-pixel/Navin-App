@@ -390,6 +390,20 @@ class OrchestratorRepository(
         }
     }
 
+    suspend fun deleteMemory(userId: String, memoryId: String): Result<Unit> {
+        val path = "users/$userId/student_memory/$memoryId"
+        return try {
+            val uid = requireUid(userId)
+            memoryRef(uid).document(sanitizeId(memoryId)).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
     private fun mapSession(doc: DocumentSnapshot): AgentSessionDoc? {
         val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return null
         return AgentSessionDoc(

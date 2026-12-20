@@ -69,6 +69,7 @@ import com.example.ui.components.PdfLibraryPreview
 import com.example.ui.components.Phase1HonestyBanner
 import com.example.ui.components.PrintableNotesPreview
 import com.example.ui.components.PyqLivePanel
+import com.example.ui.components.QuestionBankLivePanel
 import com.example.ui.components.SpecialistAuthGateCard
 import com.example.ui.components.StudyPlannerPreview
 import com.example.ui.components.agentIcon
@@ -189,14 +190,16 @@ fun ModuleDetailScreen(
 
                 // Module-specific interactive UI (Phase 3 live panels when signed in)
                 item {
-                    val isPhase3Module = moduleId in setOf(
+                    val isLiveModule = moduleId in setOf(
                         DashboardModuleId.PDF_KNOWLEDGE_BASE,
                         DashboardModuleId.PYQ,
                         DashboardModuleId.CURRENT_AFFAIRS,
                         DashboardModuleId.MOCK_TEST,
-                        DashboardModuleId.PERFORMANCE_ANALYTICS
+                        DashboardModuleId.PERFORMANCE_ANALYTICS,
+                        DashboardModuleId.MCQ_PRACTICE,
+                        DashboardModuleId.SAVED_QUESTIONS
                     )
-                    if (isPhase3Module && orchState.user == null) {
+                    if (isLiveModule && orchState.user == null) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SpecialistAuthGateCard(
                                 moduleTitle = moduleCopy.title,
@@ -205,7 +208,7 @@ fun ModuleDetailScreen(
                                 onAuthResult = onAuthResult
                             )
                             when (moduleId) {
-                                DashboardModuleId.PYQ -> McqLayoutPreview(copy = copy)
+                                DashboardModuleId.PYQ, DashboardModuleId.MCQ_PRACTICE -> McqLayoutPreview(copy = copy)
                                 DashboardModuleId.MOCK_TEST -> MockTestLayoutPreview(copy = copy)
                                 DashboardModuleId.PERFORMANCE_ANALYTICS -> AnalyticsCanvasPreview(copy = copy)
                                 DashboardModuleId.PDF_KNOWLEDGE_BASE -> PdfLibraryPreview(copy = copy)
@@ -218,6 +221,7 @@ fun ModuleDetailScreen(
                                 state = specState,
                                 examTrack = state.examTrack,
                                 language = state.language,
+                                onToggleOcr = specViewModel::setPdfOcrEnabled,
                                 onUploadPdf = { uri, subj, top ->
                                     specViewModel.uploadAndProcessPdf(context, uri, subj, top, state.language)
                                 },
@@ -226,6 +230,7 @@ fun ModuleDetailScreen(
                                 onExtractPyqs = { doc: KnowledgeDocumentDoc, yr: Int ->
                                     specViewModel.extractPyqsFromDocument(doc, state.examTrack, yr, state.language)
                                 },
+                                onOpenPyqReview = { onOpenModule(DashboardModuleId.PYQ) },
                                 onRefresh = {
                                     orchState.user?.uid?.let { uid ->
                                         specViewModel.refreshAll(uid, state.examTrack, state.language)
@@ -235,8 +240,21 @@ fun ModuleDetailScreen(
                             )
                             DashboardModuleId.PYQ -> PyqLivePanel(
                                 state = specState,
+                                examTrack = state.examTrack,
                                 onSelectExamFilter = specViewModel::setPyqExamFilter,
                                 onOpenKnowledgeBase = { onOpenModule(DashboardModuleId.PDF_KNOWLEDGE_BASE) },
+                                onStageStructuredImport = { raw, title, yr ->
+                                    specViewModel.stageStructuredPyqImport(raw, title, state.examTrack, yr, state.language)
+                                },
+                                onUpdateDraft = specViewModel::updatePyqDraft,
+                                onRemoveDraft = specViewModel::removePyqDraft,
+                                onClearDrafts = specViewModel::clearPyqDrafts,
+                                onPublishDrafts = { yr ->
+                                    specViewModel.publishPyqDrafts(state.examTrack, yr, state.language)
+                                },
+                                onUpdatePublishedPyq = { id, subj, top, ans, expl ->
+                                    specViewModel.updatePublishedPyq(id, subj, top, ans, expl, state.language)
+                                },
                                 onRefresh = {
                                     orchState.user?.uid?.let { uid ->
                                         specViewModel.refreshAll(uid, state.examTrack, state.language)
@@ -255,6 +273,7 @@ fun ModuleDetailScreen(
                                 onGenerateMcqs = {
                                     specViewModel.generateCurrentAffairsMcqs(state.examTrack, state.language)
                                 },
+                                onTranslateItem = specViewModel::translateAffairsItem,
                                 onClearBanners = specViewModel::clearBanners
                             )
                             DashboardModuleId.MOCK_TEST -> MockTestLivePanel(
@@ -283,7 +302,22 @@ fun ModuleDetailScreen(
                                 },
                                 onClearBanners = specViewModel::clearBanners
                             )
-                            DashboardModuleId.MCQ_PRACTICE -> McqLayoutPreview(copy = copy)
+                            DashboardModuleId.MCQ_PRACTICE -> QuestionBankLivePanel(
+                                state = specState,
+                                defaultBookmarksOnly = false,
+                                onUpdateFilter = specViewModel::updateQuestionBankFilter,
+                                onToggleBookmark = { item -> specViewModel.toggleQuestionBookmark(item, state.examTrack, state.language) },
+                                onToggleRevised = { item -> specViewModel.toggleQuestionRevised(item, state.examTrack, state.language) },
+                                onClearBanners = specViewModel::clearBanners
+                            )
+                            DashboardModuleId.SAVED_QUESTIONS -> QuestionBankLivePanel(
+                                state = specState,
+                                defaultBookmarksOnly = true,
+                                onUpdateFilter = specViewModel::updateQuestionBankFilter,
+                                onToggleBookmark = { item -> specViewModel.toggleQuestionBookmark(item, state.examTrack, state.language) },
+                                onToggleRevised = { item -> specViewModel.toggleQuestionRevised(item, state.examTrack, state.language) },
+                                onClearBanners = specViewModel::clearBanners
+                            )
                             DashboardModuleId.STUDY_PLANNER -> StudyPlannerPreview(copy = copy)
                             DashboardModuleId.STUDY_NOTES -> PrintableNotesPreview(copy = copy)
                             else -> {

@@ -27,7 +27,7 @@ private fun gujaratiAgentCopy(id: AgentId): AgentCopy = when (id) {
         inputHint = "ઉદા.: GPSC માટે ગુજરાતની પંચાયતી રાજ વ્યવસ્થા પર નોટ્સ અને ૧૦ MCQ બનાવો",
         modes = listOf("ઓટો રૂટ", "મલ્ટિ-સ્ટેપ", "રિવ્યુ"),
         responsibilities = listOf("વપરાશકર્તાના હેતુની ઓળખ", "એજન્ટ-ટુ-એજન્ટ કાર્ય વહેંચણી", "ભાષા અને ગુણવત્તા ચકાસણી"),
-        pipelineSteps = listOf("ઇનપુટ ચકાસણી", "એજન્ટ પસંદગી", "સુરક્ષિત એક્ઝિક્યુશન (ફેઝ ૨)", "સંકલિત જવાબ"),
+        pipelineSteps = listOf("ઇનપુટ ચકાસણી", "એજન્ટ પસંદગી", "સુરક્ષિત એક્ઝિક્યુશન", "સંકલિત જવાબ"),
         outputSchemaFields = listOf("selectedAgents[]", "routingReason", "language", "finalStructuredResponse")
     )
     AgentId.RESEARCH -> AgentCopy(
@@ -140,7 +140,7 @@ private fun hindiAgentCopy(id: AgentId): AgentCopy = when (id) {
         inputHint = "उदा.: GPSC हेतु गुजरात पंचायती राज पर नोट्स और 10 MCQ तैयार करें",
         modes = listOf("ऑटो रूट", "मल्टी-स्टेप", "समीक्षा"),
         responsibilities = listOf("प्रश्न उद्देश्य पहचान", "एजेंट कार्य वितरण", "भाषा एवं गुणवत्ता जांच"),
-        pipelineSteps = listOf("इनपुट जांच", "एजेंट चयन", "सुरक्षित निष्पादन (फ़ेज़ 2)", "समेकित उत्तर"),
+        pipelineSteps = listOf("इनपुट जांच", "एजेंट चयन", "सुरक्षित निष्पादन", "समेकित उत्तर"),
         outputSchemaFields = listOf("selectedAgents[]", "routingReason", "language", "finalStructuredResponse")
     )
     AgentId.RESEARCH -> AgentCopy(
@@ -253,7 +253,7 @@ private fun englishAgentCopy(id: AgentId): AgentCopy = when (id) {
         inputHint = "e.g., Build notes and 10 MCQs on Panchayati Raj in Gujarat for GPSC",
         modes = listOf("Auto Route", "Multi-Step", "Review"),
         responsibilities = listOf("Intent classification & triage", "Specialist agent task delegation", "Language & quality verification"),
-        pipelineSteps = listOf("Input Validation", "Agent Routing", "Secure Execution (Phase 2)", "Unified Response"),
+        pipelineSteps = listOf("Input Validation", "Agent Routing", "Secure Execution", "Unified Response"),
         outputSchemaFields = listOf("selectedAgents[]", "routingReason", "language", "finalStructuredResponse")
     )
     AgentId.RESEARCH -> AgentCopy(

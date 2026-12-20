@@ -150,6 +150,37 @@ class SpecialistsRepository(
         }
     }
 
+    suspend fun updatePyqQuestion(
+        userId: String,
+        questionId: String,
+        subject: String,
+        topic: String,
+        correctOption: String,
+        explanation: String
+    ): Result<Unit> {
+        val safeDocId = safeId(questionId)
+        val path = "users/$userId/pyq_questions/$safeDocId"
+        return try {
+            val uid = requireUid(userId)
+            val ans = correctOption.trim().uppercase().takeIf { it in setOf("A", "B", "C", "D") } ?: ""
+            userCol(uid, "pyq_questions").document(safeDocId).update(
+                mapOf(
+                    "subject" to subject.ifBlank { "General Studies" }.take(100),
+                    "topic" to topic.take(120),
+                    "correctOption" to ans,
+                    "explanation" to explanation.take(2000),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     private suspend fun loadPyqHashes(uid: String): MutableSet<String> =
         loadPyqQuestions(uid).map { it.contentHash }.toMutableSet()
 
@@ -200,8 +231,10 @@ class SpecialistsRepository(
                 val srcId = safeId(DeduplicationHash.docId("casrc", src.url))
                 val domain = runCatching { URI(src.url).host ?: "web" }.getOrDefault("web").take(120)
                 val ref = userCol(uid, "current_affairs_sources").document(srcId)
-                if (ref.get().await().exists()) {
-                    ref.update(mapOf("lastFetchedDate" to fetchDateIso.take(40), "itemCount" to 1)).await()
+                val existingDoc = ref.get().await()
+                if (existingDoc.exists()) {
+                    val nextCount = ((existingDoc.getLong("itemCount") ?: 0L).toInt() + 1).coerceIn(1, 5000)
+                    ref.update(mapOf("lastFetchedDate" to fetchDateIso.take(40), "itemCount" to nextCount)).await()
                 } else {
                     ref.set(
                         mapOf(
@@ -538,7 +571,7 @@ class SpecialistsRepository(
                         fileSizeBytes = extraction.fileSizeBytes,
                         language = languageCode,
                         processingStatus = "no_text_ocr_required",
-                        errorMessage = "No selectable text found. Scanned/image PDFs require OCR before Q&A.",
+                        errorMessage = extraction.reason.take(500),
                         contentHash = hash
                     )
                     userCol(uid, "knowledge_documents").document(docId).set(knowledgeDocMap(uid, doc)).await()
@@ -585,19 +618,27 @@ class SpecialistsRepository(
                             )
                         ).await()
                     }
+                    val notes = buildList {
+                        if (extraction.ocrPagesUsed.isNotEmpty()) {
+                            add("OCR used on page(s): ${extraction.ocrPagesUsed.joinToString(", ")}")
+                        }
+                        if (extraction.unreadablePages.isNotEmpty()) {
+                            add("Unreadable/blank page(s): ${extraction.unreadablePages.take(20).joinToString(", ")}")
+                        }
+                    }.joinToString(" | ").take(500)
                     val doc = KnowledgeDocumentDoc(
                         id = docId,
                         userId = uid,
-                        title = title.ifBlank { extraction.fileName }.take(160),
+                        title = title.ifBlank { extraction.metadata.title }.ifBlank { extraction.fileName }.take(160),
                         fileName = extraction.fileName.take(200),
-                        subject = subject.ifBlank { "General Studies" }.take(100),
+                        subject = subject.ifBlank { extraction.metadata.subject }.ifBlank { "General Studies" }.take(100),
                         topic = topic.take(120),
                         pageCount = extraction.pageCount,
                         chunkCount = boundedChunks.size,
                         fileSizeBytes = extraction.fileSizeBytes,
                         language = languageCode,
                         processingStatus = "processed",
-                        errorMessage = "",
+                        errorMessage = notes,
                         contentHash = extraction.contentHash
                     )
                     ref.set(knowledgeDocMap(uid, doc)).await()
@@ -727,6 +768,100 @@ class SpecialistsRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    // ==================== QUESTION BANK BOOKMARKS & STUDENT MEMORY ====================
+
+    suspend fun loadStudentMemoryList(userId: String, limit: Int = 100): List<com.example.core.orchestrator.StudentMemoryDoc> {
+        val path = "users/$userId/student_memory"
+        return try {
+            val uid = requireUid(userId)
+            val snap = userCol(uid, "student_memory")
+                .orderBy("updatedAt", Query.Direction.DESCENDING)
+                .limit(limit.toLong())
+                .get()
+                .await()
+            snap.documents.mapNotNull { doc ->
+                val d = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
+                com.example.core.orchestrator.StudentMemoryDoc(
+                    id = doc.id,
+                    userId = d["userId"] as? String ?: "",
+                    memoryType = d["memoryType"] as? String ?: "recent_topic",
+                    key = d["key"] as? String ?: "",
+                    value = d["value"] as? String ?: "",
+                    examTrack = d["examTrack"] as? String ?: "gpsc_1_2",
+                    language = d["language"] as? String ?: "gu",
+                    createdAt = d["createdAt"] as? Timestamp,
+                    updatedAt = d["updatedAt"] as? Timestamp
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
+            emptyList()
+        }
+    }
+
+    suspend fun upsertMemoryRecord(
+        userId: String,
+        memoryType: String,
+        key: String,
+        value: String,
+        examTrackId: String,
+        languageCode: String
+    ): Result<Unit> {
+        val memId = safeId("${memoryType}_$key").take(80)
+        val path = "users/$userId/student_memory/$memId"
+        return try {
+            val uid = requireUid(userId)
+            val ref = userCol(uid, "student_memory").document(memId)
+            val existing = ref.get().await()
+            if (existing.exists()) {
+                ref.update(
+                    mapOf(
+                        "value" to value.take(1000),
+                        "examTrack" to examTrackId,
+                        "language" to languageCode,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                ref.set(
+                    mapOf(
+                        "userId" to uid,
+                        "memoryType" to memoryType,
+                        "key" to key.take(80),
+                        "value" to value.take(1000),
+                        "examTrack" to examTrackId,
+                        "language" to languageCode,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteMemoryRecord(userId: String, memoryId: String): Result<Unit> {
+        val safeDocId = safeId(memoryId)
+        val path = "users/$userId/student_memory/$safeDocId"
+        return try {
+            val uid = requireUid(userId)
+            userCol(uid, "student_memory").document(safeDocId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }

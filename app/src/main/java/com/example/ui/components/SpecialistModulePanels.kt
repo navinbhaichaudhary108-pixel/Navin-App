@@ -23,11 +23,14 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Publish
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -41,11 +44,13 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,7 +70,9 @@ import com.example.core.firebase.AuthResult
 import com.example.core.firebase.GoogleSignInButton
 import com.example.core.localization.AppLanguage
 import com.example.core.model.ExamTrack
+import com.example.core.specialists.CurrentAffairsItemDoc
 import com.example.core.specialists.KnowledgeDocumentDoc
+import com.example.core.specialists.PyqQuestionDoc
 import com.example.core.specialists.SpecialistsUiState
 import com.example.ui.theme.NavinTheme
 import java.util.Calendar
@@ -198,10 +205,12 @@ fun KnowledgeBaseLivePanel(
     state: SpecialistsUiState,
     examTrack: ExamTrack,
     language: AppLanguage,
+    onToggleOcr: (Boolean) -> Unit,
     onUploadPdf: (android.net.Uri, String, String) -> Unit,
     onQueryDraftChange: (String) -> Unit,
     onAsk: () -> Unit,
     onExtractPyqs: (KnowledgeDocumentDoc, Int) -> Unit,
+    onOpenPyqReview: () -> Unit = {},
     onRefresh: () -> Unit,
     onClearBanners: () -> Unit
 ) {
@@ -253,6 +262,29 @@ fun KnowledgeBaseLivePanel(
                         modifier = Modifier.weight(1f).testTag("kb_topic_input")
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = state.pdfOcrEnabled,
+                        onClick = { onToggleOcr(!state.pdfOcrEnabled) },
+                        label = { Text(if (state.pdfOcrEnabled) "OCR ON (${language.code.uppercase()})" else "OCR OFF") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = navinColors.goldContainer,
+                            selectedLabelColor = navinColors.onGoldContainer
+                        ),
+                        modifier = Modifier.testTag("kb_ocr_toggle")
+                    )
+                    Text(
+                        text = "GU / HI / EN scanned page fallback",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Button(
                     onClick = { pdfLauncher.launch(arrayOf("application/pdf")) },
                     enabled = !state.isUploadingPdf,
@@ -262,15 +294,46 @@ fun KnowledgeBaseLivePanel(
                     if (state.isUploadingPdf) {
                         CircularProgressIndicator(strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Extracting PDF text...")
+                        Text(state.pdfProgressStage.ifBlank { "Processing PDF..." }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } else {
                         Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Upload Selectable-Text PDF")
+                        Text("Upload Text or Scanned PDF")
+                    }
+                }
+                if (state.isUploadingPdf) {
+                    val progress = if (state.pdfProgressTotal > 0) {
+                        (state.pdfProgressCurrent.toFloat() / state.pdfProgressTotal.toFloat()).coerceIn(0f, 1f)
+                    } else null
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (progress != null) {
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp))
+                            )
+                            Text(
+                                text = "${state.pdfProgressStage} (${state.pdfProgressCurrent}/${state.pdfProgressTotal})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)))
+                        }
+                    }
+                }
+                if (state.pyqImportDrafts.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = onOpenPyqReview,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("kb_open_pyq_drafts")
+                    ) {
+                        Icon(Icons.Rounded.Publish, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Review ${state.pyqImportDrafts.size} Staged PYQ Draft(s)")
                     }
                 }
                 Text(
-                    text = "Uses Android Document Picker (zero storage permission). Scanned/image-only PDFs are honestly flagged as requiring OCR.",
+                    text = "Uses Android Document Picker (zero storage permission). Unreadable or encrypted PDFs are never marked processed.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -319,6 +382,28 @@ fun KnowledgeBaseLivePanel(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (ans.retrievalMode == "hybrid_semantic") navinColors.goldContainer else MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = if (ans.retrievalMode == "hybrid_semantic") "HYBRID SEMANTIC" else "LEXICAL MATCH",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (ans.retrievalMode == "hybrid_semantic") navinColors.onGoldContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (ans.infoAvailable) "GROUNDED" else "NOT FOUND IN PDF",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (ans.infoAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                )
+                            }
                             Text(
                                 text = ans.answer,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -433,17 +518,31 @@ fun KnowledgeBaseLivePanel(
 @Composable
 fun PyqLivePanel(
     state: SpecialistsUiState,
+    examTrack: ExamTrack,
     onSelectExamFilter: (String?) -> Unit,
     onOpenKnowledgeBase: () -> Unit,
+    onStageStructuredImport: (rawText: String, sourceTitle: String, year: Int) -> Unit,
+    onUpdateDraft: (Int, PyqQuestionDoc) -> Unit,
+    onRemoveDraft: (Int) -> Unit,
+    onClearDrafts: () -> Unit,
+    onPublishDrafts: (Int) -> Unit,
+    onUpdatePublishedPyq: (questionId: String, subject: String, topic: String, correctOption: String, explanation: String) -> Unit,
     onRefresh: () -> Unit,
     onClearBanners: () -> Unit
 ) {
     val navinColors = NavinTheme.colors
     var expandedId by remember { mutableStateOf<String?>(null) }
+    var editingPublishedId by remember { mutableStateOf<String?>(null) }
+    var showImportForm by remember { mutableStateOf(false) }
+    var importText by remember { mutableStateOf("") }
+    var importSourceTitle by remember { mutableStateOf("") }
+    var importYearText by remember { mutableStateOf(Calendar.getInstance().get(Calendar.YEAR).toString()) }
+
     val filtered = remember(state.pyqQuestions, state.pyqSelectedExamFilter) {
         if (state.pyqSelectedExamFilter == null) state.pyqQuestions
         else state.pyqQuestions.filter { it.examTrack == state.pyqSelectedExamFilter }
     }
+    val parsedYear = importYearText.toIntOrNull()?.coerceIn(1950, 2035) ?: Calendar.getInstance().get(Calendar.YEAR)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
         SpecialistStatusBanners(state.statusMessage, state.errorMessage, onClearBanners)
@@ -495,14 +594,184 @@ fun PyqLivePanel(
                     }
                 }
 
-                OutlinedButton(
-                    onClick = onOpenKnowledgeBase,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("pyq_goto_kb_button")
-                ) {
-                    Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Upload Question Paper PDF in Knowledge Base")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = onOpenKnowledgeBase,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("pyq_goto_kb_button")
+                    ) {
+                        Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("PDF Paper", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Button(
+                        onClick = { showImportForm = !showImportForm },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("pyq_toggle_structured_import")
+                    ) {
+                        Icon(Icons.Rounded.Publish, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (showImportForm) "Hide Import" else "JSON / CSV", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+
+        // Structured JSON / CSV Import Card
+        if (showImportForm) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.65f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Structured PYQ Import (JSON / CSV)", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Paste JSON array / {\"questions\":[...]} or CSV with headers: question,optionA,optionB,optionC,optionD,correctOption,subject,topic,year,originType. Duplicates are skipped.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = importSourceTitle,
+                            onValueChange = { importSourceTitle = it },
+                            label = { Text("Source Title") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1.4f).testTag("pyq_import_title")
+                        )
+                        OutlinedTextField(
+                            value = importYearText,
+                            onValueChange = { importYearText = it.filter(Char::isDigit).take(4) },
+                            label = { Text("Year") },
+                            singleLine = true,
+                            modifier = Modifier.weight(0.6f).testTag("pyq_import_year")
+                        )
+                    }
+                    OutlinedTextField(
+                        value = importText,
+                        onValueChange = { importText = it },
+                        placeholder = { Text("Paste JSON or CSV rows here (${examTrack.shortCode})...") },
+                        minLines = 4,
+                        maxLines = 8,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("pyq_import_textarea")
+                    )
+                    Button(
+                        onClick = {
+                            onStageStructuredImport(importText, importSourceTitle, parsedYear)
+                        },
+                        enabled = importText.isNotBlank() && !state.isExtractingPyqs,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("pyq_stage_import_button")
+                    ) {
+                        Text("Parse & Stage for Review")
+                    }
+                }
+            }
+        }
+
+        // Editable Draft Review & Publish Card
+        if (state.pyqImportDrafts.isNotEmpty()) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.3.dp, navinColors.goldAccent)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Review Drafts (${state.pyqImportDrafts.size})", style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = onClearDrafts, modifier = Modifier.testTag("pyq_clear_drafts_button")) {
+                            Text("Discard All")
+                        }
+                    }
+                    state.pyqImportSummaryNote?.let { note ->
+                        Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    state.pyqImportDrafts.take(15).forEachIndexed { idx, draft ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            border = BorderStroke(1.dp, navinColors.cardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FilterChip(
+                                        selected = draft.originType == "verified_pyq",
+                                        onClick = {
+                                            val next = if (draft.originType == "verified_pyq") "model_question" else "verified_pyq"
+                                            onUpdateDraft(idx, draft.copy(originType = next))
+                                        },
+                                        label = { Text(if (draft.originType == "verified_pyq") "VERIFIED PYQ" else "MODEL") }
+                                    )
+                                    IconButton(
+                                        onClick = { onRemoveDraft(idx) },
+                                        modifier = Modifier.testTag("pyq_draft_remove_$idx")
+                                    ) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Remove draft")
+                                    }
+                                }
+                                Text(draft.questionText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedTextField(
+                                        value = draft.subject,
+                                        onValueChange = { onUpdateDraft(idx, draft.copy(subject = it)) },
+                                        label = { Text("Subject") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedTextField(
+                                        value = draft.topic,
+                                        onValueChange = { onUpdateDraft(idx, draft.copy(topic = it)) },
+                                        label = { Text("Topic") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Ans:", style = MaterialTheme.typography.labelSmall)
+                                    listOf("A", "B", "C", "D").forEach { letter ->
+                                        FilterChip(
+                                            selected = draft.correctOption.equals(letter, ignoreCase = true),
+                                            onClick = { onUpdateDraft(idx, draft.copy(correctOption = letter)) },
+                                            label = { Text(letter) }
+                                        )
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = draft.explanation,
+                                    onValueChange = { onUpdateDraft(idx, draft.copy(explanation = it)) },
+                                    label = { Text("Explanation") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                    Button(
+                        onClick = { onPublishDrafts(parsedYear) },
+                        enabled = !state.isExtractingPyqs,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("pyq_publish_drafts_button")
+                    ) {
+                        if (state.isExtractingPyqs) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Publishing...")
+                        } else {
+                            Icon(Icons.Rounded.Publish, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Publish ${state.pyqImportDrafts.size} Reviewed Question(s)")
+                        }
+                    }
                 }
             }
         }
@@ -546,6 +815,7 @@ fun PyqLivePanel(
                 } else {
                     filtered.take(40).forEach { q ->
                         val isExpanded = expandedId == q.id
+                        val isEditing = editingPublishedId == q.id
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -555,24 +825,43 @@ fun PyqLivePanel(
                                 .clickable { expandedId = if (isExpanded) null else q.id }
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = if (q.originType == "verified_pyq") navinColors.goldContainer else MaterialTheme.colorScheme.secondaryContainer
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
                                     ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = if (q.originType == "verified_pyq") navinColors.goldContainer else MaterialTheme.colorScheme.secondaryContainer
+                                        ) {
+                                            Text(
+                                                text = if (q.originType == "verified_pyq") "VERIFIED PYQ" else "MODEL",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
                                         Text(
-                                            text = if (q.originType == "verified_pyq") "VERIFIED PYQ" else "MODEL",
+                                            text = "${q.examTrack.uppercase()} • ${if (q.year > 0) q.year else "---"} • ${q.subject}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Text(
-                                        text = "${q.examTrack.uppercase()} • ${if (q.year > 0) q.year else "---"} • ${q.subject}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    IconButton(
+                                        onClick = {
+                                            editingPublishedId = if (isEditing) null else q.id
+                                            expandedId = q.id
+                                        },
+                                        modifier = Modifier.testTag("pyq_edit_${q.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit question metadata", modifier = Modifier.size(18.dp))
+                                    }
                                 }
                                 Text(text = q.questionText, style = MaterialTheme.typography.bodyMedium)
                                 if (isExpanded) {
@@ -585,11 +874,45 @@ fun PyqLivePanel(
                                         }
                                     }
                                     HorizontalDivider(color = navinColors.cardBorder)
-                                    Text(
-                                        text = "Answer: ${q.correctOption.ifBlank { "---" }} • ${q.explanation.ifBlank { "---" }}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    if (isEditing) {
+                                        var editSubject by remember(q.id) { mutableStateOf(q.subject) }
+                                        var editTopic by remember(q.id) { mutableStateOf(q.topic) }
+                                        var editAns by remember(q.id) { mutableStateOf(q.correctOption) }
+                                        var editExpl by remember(q.id) { mutableStateOf(q.explanation) }
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                OutlinedTextField(value = editSubject, onValueChange = { editSubject = it }, label = { Text("Subject") }, singleLine = true, modifier = Modifier.weight(1f))
+                                                OutlinedTextField(value = editTopic, onValueChange = { editTopic = it }, label = { Text("Topic") }, singleLine = true, modifier = Modifier.weight(1f))
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Text("Ans:", style = MaterialTheme.typography.labelSmall)
+                                                listOf("A", "B", "C", "D").forEach { letter ->
+                                                    FilterChip(
+                                                        selected = editAns.equals(letter, ignoreCase = true),
+                                                        onClick = { editAns = letter },
+                                                        label = { Text(letter) }
+                                                    )
+                                                }
+                                            }
+                                            OutlinedTextField(value = editExpl, onValueChange = { editExpl = it }, label = { Text("Explanation") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                OutlinedButton(onClick = { editingPublishedId = null }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Cancel") }
+                                                Button(
+                                                    onClick = {
+                                                        onUpdatePublishedPyq(q.id, editSubject, editTopic, editAns, editExpl)
+                                                        editingPublishedId = null
+                                                    },
+                                                    modifier = Modifier.weight(1f).height(48.dp)
+                                                ) { Text("Save") }
+                                            }
+                                        }
+                                    } else {
+                                        Text(
+                                            text = "Answer: ${q.correctOption.ifBlank { "---" }} • ${q.explanation.ifBlank { "---" }}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -608,6 +931,7 @@ fun CurrentAffairsLivePanel(
     onSelectCategory: (String) -> Unit,
     onFetchBriefing: (String) -> Unit,
     onGenerateMcqs: () -> Unit,
+    onTranslateItem: (CurrentAffairsItemDoc, AppLanguage) -> Unit = { _, _ -> },
     onClearBanners: () -> Unit
 ) {
     val navinColors = NavinTheme.colors
@@ -767,12 +1091,28 @@ fun CurrentAffairsLivePanel(
                                 )
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val trustTag = item.staticGkLinks.firstOrNull {
+                            it in setOf("OFFICIAL GOV", "TRUSTED PUBLIC", "WEB SOURCE", "UNVERIFIED")
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "${item.publishedDate.ifBlank { "---" }} • ${item.category.uppercase()}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (trustTag != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (trustTag == "OFFICIAL GOV") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Text(
+                                        text = trustTag,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (trustTag == "OFFICIAL GOV") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                             if (item.outdated) {
                                 Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.errorContainer) {
                                     Row(
@@ -787,6 +1127,22 @@ fun CurrentAffairsLivePanel(
                             }
                         }
                         Text(item.summary, style = MaterialTheme.typography.bodySmall)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Translate, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            AppLanguage.entries.forEach { target ->
+                                FilterChip(
+                                    selected = item.language == target.code,
+                                    onClick = { onTranslateItem(item, target) },
+                                    enabled = !state.isFetchingAffairs,
+                                    label = { Text(target.code.uppercase()) },
+                                    modifier = Modifier.testTag("ca_translate_${target.code}")
+                                )
+                            }
+                        }
                         if (item.sourceUrl.startsWith("http://") || item.sourceUrl.startsWith("https://")) {
                             OutlinedButton(
                                 onClick = { runCatching { uriHandler.openUri(item.sourceUrl) } },

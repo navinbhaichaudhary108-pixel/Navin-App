@@ -271,24 +271,63 @@ fun MockTestLivePanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     HorizontalDivider(color = navinColors.cardBorder)
+                    var reviewFilter by remember(review.attempt.id) { mutableStateOf("all") }
+                    val filteredAnswers = remember(review.answers, reviewFilter) {
+                        when (reviewFilter) {
+                            "wrong" -> review.answers.filter { it.resultStatus == "wrong" }
+                            "skipped" -> review.answers.filter { it.resultStatus == "skipped" }
+                            "marked" -> review.answers.filter { it.markedForReview }
+                            else -> review.answers
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            "all" to "All (${review.answers.size})",
+                            "wrong" to "Wrong (${review.answers.count { it.resultStatus == "wrong" }})",
+                            "skipped" to "Skipped (${review.answers.count { it.resultStatus == "skipped" }})",
+                            "marked" to "Marked (${review.answers.count { it.markedForReview }})"
+                        ).forEach { (key, label) ->
+                            FilterChip(
+                                selected = reviewFilter == key,
+                                onClick = { reviewFilter = key },
+                                label = { Text(label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = navinColors.goldContainer,
+                                    selectedLabelColor = navinColors.onGoldContainer
+                                ),
+                                modifier = Modifier.testTag("mock_review_filter_$key")
+                            )
+                        }
+                    }
                     val matchingTest = state.mockTests.find { it.id == review.attempt.testId }
                     val qMap = matchingTest?.parsedQuestions()?.associateBy { it.index }.orEmpty()
-                    review.answers.take(25).forEach { ans ->
-                        val q = qMap[ans.questionIndex]
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Q${ans.questionIndex + 1} [${ans.resultStatus.uppercase()}] (${ans.timeSpentSeconds}s) • Selected: ${ans.selectedOption.ifBlank { "---" }} | Correct: ${ans.correctOption}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = when (ans.resultStatus) {
-                                    "correct" -> MaterialTheme.colorScheme.primary
-                                    "wrong" -> MaterialTheme.colorScheme.error
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                            if (q != null) {
-                                Text(q.question, style = MaterialTheme.typography.bodySmall)
-                                if (q.explanation.isNotBlank()) {
-                                    Text(q.explanation, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (filteredAnswers.isEmpty()) {
+                        Text(
+                            text = "No questions match this filter.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        filteredAnswers.forEach { ans ->
+                            val q = qMap[ans.questionIndex]
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Q${ans.questionIndex + 1} [${ans.resultStatus.uppercase()}] (${ans.timeSpentSeconds}s) • Selected: ${ans.selectedOption.ifBlank { "---" }} | Correct: ${ans.correctOption}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = when (ans.resultStatus) {
+                                        "correct" -> MaterialTheme.colorScheme.primary
+                                        "wrong" -> MaterialTheme.colorScheme.error
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                                if (q != null) {
+                                    Text(q.question, style = MaterialTheme.typography.bodySmall)
+                                    if (q.explanation.isNotBlank()) {
+                                        Text(q.explanation, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
                         }
@@ -315,7 +354,10 @@ fun MockTestLivePanel(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf(25, 50, 100).forEach { count ->
                         FilterChip(
                             selected = selectedCount == count,
@@ -329,7 +371,10 @@ fun MockTestLivePanel(
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf("easy", "medium", "hard").forEach { diff ->
                         FilterChip(
                             selected = selectedDifficulty == diff,
@@ -448,7 +493,10 @@ fun AnalyticsLivePanel(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf("overall" to "Overall", "weekly" to "7 Days", "monthly" to "30 Days").forEach { (key, label) ->
                         FilterChip(
                             selected = state.analyticsPeriod == key,

@@ -61,9 +61,11 @@ import com.example.core.model.GeminiModelOption
 import com.example.core.model.NavinUiState
 import com.example.core.model.ThemeMode
 import com.example.core.orchestrator.OrchestratorUiState
+import com.example.core.orchestrator.StudentMemoryDoc
 import com.example.ui.components.NavinBrandTopBar
 import com.example.ui.components.Phase1HonestyBanner
 import com.example.ui.components.SecurityChecklistRow
+import com.example.ui.components.StudentMemoryCard
 import com.example.ui.theme.NavinTheme
 import androidx.compose.material3.OutlinedButton
 
@@ -82,7 +84,10 @@ fun ProfileSettingsScreen(
     onSelectFontScale: (FontScaleOption) -> Unit,
     onSelectExamTrack: (ExamTrack) -> Unit,
     onSelectModel: (GeminiModelOption) -> Unit,
-    onToggleOfflineCache: (Boolean) -> Unit
+    onToggleOfflineCache: (Boolean) -> Unit,
+    memoryRecords: List<StudentMemoryDoc> = emptyList(),
+    onAddMemory: (memoryType: String, value: String) -> Unit = { _, _ -> },
+    onDeleteMemory: (memoryId: String) -> Unit = {}
 ) {
     val copy = appCopyFor(state.language)
     val navinColors = NavinTheme.colors
@@ -209,6 +214,17 @@ fun ProfileSettingsScreen(
                                 }
                             }
                         }
+                    }
+                }
+
+                // Student Memory & Learning Records (Phase 4, signed-in only)
+                if (orchState.user != null) {
+                    item {
+                        StudentMemoryCard(
+                            records = memoryRecords,
+                            onAddRecord = onAddMemory,
+                            onDeleteRecord = onDeleteMemory
+                        )
                     }
                 }
 

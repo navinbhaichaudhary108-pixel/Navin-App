@@ -10,6 +10,7 @@ import com.example.core.model.ExamTrack
 import com.example.core.orchestrator.GeminiOrchestratorClient
 import com.example.core.orchestrator.GeneratedMcqItem
 import com.example.core.orchestrator.OrchestratorAiGateway
+import com.example.core.orchestrator.StudentMemoryDoc
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -30,15 +31,24 @@ data class SpecialistsUiState(
     val knowledgeDocs: List<KnowledgeDocumentDoc> = emptyList(),
     val knowledgeChunks: List<KnowledgeChunkDoc> = emptyList(),
     val isUploadingPdf: Boolean = false,
+    val pdfOcrEnabled: Boolean = true,
+    val pdfProgressStage: String = "",
+    val pdfProgressCurrent: Int = 0,
+    val pdfProgressTotal: Int = 0,
     val isQueryingKb: Boolean = false,
     val kbQueryDraft: String = "",
     val lastKbAnswer: GroundedKnowledgeAnswer? = null,
 
-    // PYQ Analysis
+    // PYQ Analysis & Import Staging
     val pyqQuestions: List<PyqQuestionDoc> = emptyList(),
     val pyqReport: PyqTrendReport? = null,
     val isExtractingPyqs: Boolean = false,
     val pyqSelectedExamFilter: String? = null,
+    val pyqImportDrafts: List<PyqQuestionDoc> = emptyList(),
+    val pyqImportSourceTitle: String = "Structured Import",
+    val pyqImportSourceRef: String = "manual_import",
+    val pyqImportVerifiedSource: Boolean = false,
+    val pyqImportSummaryNote: String? = null,
 
     // Current Affairs
     val currentAffairsItems: List<CurrentAffairsItemDoc> = emptyList(),
@@ -47,6 +57,10 @@ data class SpecialistsUiState(
     val currentAffairsMcqs: List<GeneratedMcqItem> = emptyList(),
     val isGeneratingAffairsMcqs: Boolean = false,
     val lastAffairsDigestNote: String? = null,
+
+    // Question Bank & Student Memory
+    val memoryRecords: List<StudentMemoryDoc> = emptyList(),
+    val questionBankFilter: QuestionBankFilterState = QuestionBankFilterState(),
 
     // Mock Test
     val mockTests: List<MockTestDoc> = emptyList(),
@@ -69,7 +83,15 @@ data class SpecialistsUiState(
     val analyticsPeriod: String = "overall",
     val analyticsComputation: AnalyticsComputation? = null,
     val isSavingReport: Boolean = false
-)
+) {
+    val bookmarkedQuestionIds: Set<String>
+        get() = memoryRecords.filter { it.memoryType == "note" && it.key.startsWith("bm_") }
+            .map { it.key.removePrefix("bm_") }.toSet()
+
+    val revisedQuestionIds: Set<String>
+        get() = memoryRecords.filter { it.memoryType == "strong_topic" && it.key.startsWith("rev_") }
+            .map { it.key.removePrefix("rev_") }.toSet()
+}
 
 class SpecialistsViewModel(
     context: Context,
@@ -117,6 +139,7 @@ class SpecialistsViewModel(
                 val mocks = repository.loadMockTests(userId)
                 val attempts = repository.loadTestAttempts(userId)
                 val answers = repository.loadTestAnswers(userId)
+                val memories = repository.loadStudentMemoryList(userId)
 
                 val pyqReport = pyqAgent.analyzeRecords(pyqs, language)
                 val period = _uiState.value.analyticsPeriod
@@ -133,6 +156,7 @@ class SpecialistsViewModel(
                         mockTests = mocks,
                         testAttempts = attempts,
                         testAnswers = answers,
+                        memoryRecords = memories,
                         analyticsComputation = analytics
                     )
                 }
@@ -155,6 +179,10 @@ class SpecialistsViewModel(
         _uiState.update { it.copy(kbQueryDraft = value) }
     }
 
+    fun setPdfOcrEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(pdfOcrEnabled = enabled) }
+    }
+
     fun uploadAndProcessPdf(
         context: Context,
         uri: Uri,
@@ -167,11 +195,35 @@ class SpecialistsViewModel(
             return
         }
         if (_uiState.value.isUploadingPdf) return
+        val useOcr = _uiState.value.pdfOcrEnabled
+        _uiState.update {
+            it.copy(
+                isUploadingPdf = true,
+                pdfProgressStage = "Validating PDF...",
+                pdfProgressCurrent = 0,
+                pdfProgressTotal = 0,
+                errorMessage = null,
+                statusMessage = null
+            )
+        }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isUploadingPdf = true, errorMessage = null, statusMessage = "Extracting PDF text on device...") }
             try {
-                val extraction = PdfTextExtractor.extractFromUri(context, uri)
+                val extraction = PdfTextExtractor.extractFromUri(
+                    context = context,
+                    uri = uri,
+                    enableOcr = useOcr,
+                    preferredLanguage = language,
+                    onProgress = { stage, cur, tot ->
+                        _uiState.update {
+                            it.copy(
+                                pdfProgressStage = stage,
+                                pdfProgressCurrent = cur,
+                                pdfProgressTotal = tot
+                            )
+                        }
+                    }
+                )
                 val fileName = when (extraction) {
                     is PdfExtractionResult.Success -> extraction.fileName
                     is PdfExtractionResult.NoTextRequiresOcr -> extraction.fileName
@@ -190,13 +242,19 @@ class SpecialistsViewModel(
                     val docs = repository.loadKnowledgeDocuments(uid)
                     val chunks = repository.loadKnowledgeChunks(uid)
                     val msg = when (doc.processingStatus) {
-                        "processed" -> "Processed '${doc.fileName}' (${doc.pageCount} pages, ${doc.chunkCount} chunks)."
-                        "no_text_ocr_required" -> "Saved '${doc.fileName}' as requiring OCR — no selectable text layer was found."
+                        "processed" -> buildString {
+                            append("Processed '${doc.fileName}' (${doc.pageCount} pages, ${doc.chunkCount} chunks).")
+                            if (doc.errorMessage.isNotBlank()) append(" ${doc.errorMessage}")
+                        }
+                        "no_text_ocr_required" -> "Saved '${doc.fileName}' as requiring OCR: ${doc.errorMessage}"
                         else -> "Could not process '${doc.fileName}': ${doc.errorMessage.ifBlank { "Unknown error" }}"
                     }
                     _uiState.update {
                         it.copy(
                             isUploadingPdf = false,
+                            pdfProgressStage = "",
+                            pdfProgressCurrent = 0,
+                            pdfProgressTotal = 0,
                             knowledgeDocs = docs,
                             knowledgeChunks = chunks,
                             statusMessage = if (doc.processingStatus == "processed") msg else null,
@@ -205,7 +263,7 @@ class SpecialistsViewModel(
                     }
                 }.onFailure { err ->
                     _uiState.update {
-                        it.copy(isUploadingPdf = false, errorMessage = err.message ?: "Failed to save PDF record.")
+                        it.copy(isUploadingPdf = false, pdfProgressStage = "", errorMessage = err.message ?: "Failed to save PDF record.")
                     }
                 }
             } catch (e: CancellationException) {
@@ -226,9 +284,9 @@ class SpecialistsViewModel(
         }
         val query = snapshot.kbQueryDraft.trim()
         if (query.isEmpty() || snapshot.isQueryingKb) return
+        _uiState.update { it.copy(isQueryingKb = true, errorMessage = null, statusMessage = null) }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isQueryingKb = true, errorMessage = null, statusMessage = null) }
             try {
                 val ans = knowledgeAgent.answerFromDocuments(
                     query = query,
@@ -273,11 +331,11 @@ class SpecialistsViewModel(
             return
         }
         if (_uiState.value.isExtractingPyqs) return
+        _uiState.update {
+            it.copy(isExtractingPyqs = true, errorMessage = null, statusMessage = "Extracting real questions from '${doc.fileName}'...")
+        }
 
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(isExtractingPyqs = true, errorMessage = null, statusMessage = "Extracting real questions from '${doc.fileName}'...")
-            }
             try {
                 val docChunks = _uiState.value.knowledgeChunks.filter { it.documentId == doc.id }
                     .ifEmpty { repository.loadKnowledgeChunks(uid, doc.id) }
@@ -306,30 +364,19 @@ class SpecialistsViewModel(
                     }
                     return@launch
                 }
-                val saveRes = repository.savePyqSourceAndQuestions(
-                    userId = uid,
-                    sourceTitle = doc.title.ifBlank { doc.fileName },
-                    examTrackId = examTrack.id,
-                    year = year.coerceIn(1950, 2035),
-                    documentId = doc.id,
-                    sourceRef = doc.fileName,
-                    verifiedSource = true,
-                    questions = extracted
-                )
-                saveRes.onSuccess { (imported, skipped) ->
-                    val updatedPyqs = repository.loadPyqQuestions(uid)
-                    _uiState.update {
-                        it.copy(
-                            isExtractingPyqs = false,
-                            pyqQuestions = updatedPyqs,
-                            pyqReport = pyqAgent.analyzeRecords(updatedPyqs, language),
-                            statusMessage = "Imported $imported verified PYQ(s) from '${doc.fileName}' ($skipped duplicate skipped)."
-                        )
-                    }
-                }.onFailure { err ->
-                    _uiState.update {
-                        it.copy(isExtractingPyqs = false, errorMessage = err.message ?: "Failed to store extracted PYQs.")
-                    }
+                val existingHashes = _uiState.value.pyqQuestions.map { it.contentHash }.toSet()
+                val uniqueDrafts = extracted.filter { it.contentHash !in existingHashes }
+                val dupCount = extracted.size - uniqueDrafts.size
+                _uiState.update {
+                    it.copy(
+                        isExtractingPyqs = false,
+                        pyqImportDrafts = uniqueDrafts,
+                        pyqImportSourceTitle = doc.title.ifBlank { doc.fileName },
+                        pyqImportSourceRef = doc.fileName,
+                        pyqImportVerifiedSource = true,
+                        pyqImportSummaryNote = "Staged ${uniqueDrafts.size} extracted PYQ(s) for review ($dupCount duplicate skipped). Review/edit before publishing.",
+                        statusMessage = "Staged ${uniqueDrafts.size} PYQ(s) from '${doc.fileName}' — open PYQ module to review & publish."
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -338,6 +385,127 @@ class SpecialistsViewModel(
                     it.copy(isExtractingPyqs = false, errorMessage = e.message ?: "PYQ extraction failed.")
                 }
             }
+        }
+    }
+
+    fun stageStructuredPyqImport(
+        rawText: String,
+        sourceTitle: String,
+        examTrack: ExamTrack,
+        year: Int,
+        language: AppLanguage
+    ) {
+        val existingHashes = _uiState.value.pyqQuestions.map { it.contentHash }.toSet()
+        val preview = PyqImportParser.parseStructuredInput(
+            rawText = rawText,
+            defaultExamTrack = examTrack,
+            defaultYear = year.coerceIn(1950, 2035),
+            defaultLanguage = language,
+            sourceId = "manual_${System.currentTimeMillis()}",
+            existingHashes = existingHashes
+        )
+        val note = buildString {
+            append("Parsed ${preview.drafts.size} valid draft(s)")
+            if (preview.skippedDuplicates > 0) append(", ${preview.skippedDuplicates} duplicate skipped")
+            if (preview.rejectedRows > 0) append(", ${preview.rejectedRows} rejected")
+            if (preview.errors.isNotEmpty()) append(". First issue: ${preview.errors.first()}")
+        }
+        _uiState.update {
+            it.copy(
+                pyqImportDrafts = preview.drafts,
+                pyqImportSourceTitle = sourceTitle.ifBlank { "Structured Import (${examTrack.shortCode})" },
+                pyqImportSourceRef = "structured_json_csv",
+                pyqImportVerifiedSource = preview.drafts.any { d -> d.originType == "verified_pyq" },
+                pyqImportSummaryNote = note,
+                statusMessage = if (preview.drafts.isNotEmpty()) note else null,
+                errorMessage = if (preview.drafts.isEmpty()) note else null
+            )
+        }
+    }
+
+    fun updatePyqDraft(index: Int, updated: PyqQuestionDoc) {
+        _uiState.update { st ->
+            if (index !in st.pyqImportDrafts.indices) st
+            else {
+                val list = st.pyqImportDrafts.toMutableList()
+                list[index] = updated
+                st.copy(pyqImportDrafts = list)
+            }
+        }
+    }
+
+    fun removePyqDraft(index: Int) {
+        _uiState.update { st ->
+            if (index !in st.pyqImportDrafts.indices) st
+            else st.copy(pyqImportDrafts = st.pyqImportDrafts.filterIndexed { i, _ -> i != index })
+        }
+    }
+
+    fun clearPyqDrafts() {
+        _uiState.update { it.copy(pyqImportDrafts = emptyList(), pyqImportSummaryNote = null) }
+    }
+
+    fun publishPyqDrafts(examTrack: ExamTrack, year: Int, language: AppLanguage) {
+        val snapshot = _uiState.value
+        val uid = snapshot.activeUserId ?: return
+        if (snapshot.pyqImportDrafts.isEmpty() || snapshot.isExtractingPyqs) return
+        _uiState.update { it.copy(isExtractingPyqs = true, errorMessage = null) }
+
+        viewModelScope.launch {
+            val saveRes = repository.savePyqSourceAndQuestions(
+                userId = uid,
+                sourceTitle = snapshot.pyqImportSourceTitle,
+                examTrackId = examTrack.id,
+                year = year.coerceIn(1950, 2035),
+                documentId = snapshot.pyqImportDrafts.firstOrNull()?.sourceId.orEmpty(),
+                sourceRef = snapshot.pyqImportSourceRef,
+                verifiedSource = snapshot.pyqImportVerifiedSource,
+                questions = snapshot.pyqImportDrafts
+            )
+            saveRes.onSuccess { (imported, skipped) ->
+                val updatedPyqs = repository.loadPyqQuestions(uid)
+                _uiState.update {
+                    it.copy(
+                        isExtractingPyqs = false,
+                        pyqQuestions = updatedPyqs,
+                        pyqReport = pyqAgent.analyzeRecords(updatedPyqs, language),
+                        pyqImportDrafts = emptyList(),
+                        pyqImportSummaryNote = null,
+                        statusMessage = "Published $imported PYQ(s) ($skipped duplicate skipped)."
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(isExtractingPyqs = false, errorMessage = err.message ?: "Failed to publish PYQ batch.")
+                }
+            }
+        }
+    }
+
+    fun updatePublishedPyq(
+        questionId: String,
+        subject: String,
+        topic: String,
+        correctOption: String,
+        explanation: String,
+        language: AppLanguage
+    ) {
+        val uid = _uiState.value.activeUserId ?: return
+        viewModelScope.launch {
+            repository.updatePyqQuestion(uid, questionId, subject, topic, correctOption, explanation)
+                .onSuccess {
+                    val refreshed = repository.loadPyqQuestions(uid)
+                    _uiState.update {
+                        it.copy(
+                            pyqQuestions = refreshed,
+                            pyqReport = pyqAgent.analyzeRecords(refreshed, language),
+                            statusMessage = "Updated question details."
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Failed to update question.") }
+                }
         }
     }
 
@@ -357,9 +525,9 @@ class SpecialistsViewModel(
             return
         }
         if (_uiState.value.isFetchingAffairs) return
+        _uiState.update { it.copy(isFetchingAffairs = true, errorMessage = null, statusMessage = null) }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isFetchingAffairs = true, errorMessage = null, statusMessage = null) }
             try {
                 val digest = currentAffairsAgent.fetchDailyBriefing(
                     topicQuery = topicQuery,
@@ -411,8 +579,8 @@ class SpecialistsViewModel(
             }
             return
         }
+        _uiState.update { it.copy(isGeneratingAffairsMcqs = true, errorMessage = null, statusMessage = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isGeneratingAffairsMcqs = true, errorMessage = null, statusMessage = null) }
             try {
                 val mcqs = currentAffairsAgent.generateMcqsFromVerifiedNews(
                     items = snapshot.currentAffairsItems,
@@ -456,17 +624,17 @@ class SpecialistsViewModel(
             questionCount >= 50 -> 50
             else -> 25
         }
+        _uiState.update {
+            it.copy(
+                isGeneratingMock = true,
+                mockGenGenerated = 0,
+                mockGenTarget = target,
+                errorMessage = null,
+                statusMessage = "Generating $target-question ${examTrack.shortCode} mock test...",
+                lastScoredResult = null
+            )
+        }
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isGeneratingMock = true,
-                    mockGenGenerated = 0,
-                    mockGenTarget = target,
-                    errorMessage = null,
-                    statusMessage = "Generating $target-question ${examTrack.shortCode} mock test...",
-                    lastScoredResult = null
-                )
-            }
             try {
                 val test = mockTestAgent.generateMockTest(
                     title = "${examTrack.shortCode} $target-Q ${difficulty.replaceFirstChar { it.uppercase() }} Mock",
@@ -586,10 +754,9 @@ class SpecialistsViewModel(
         val active = snapshot.activeMockTest ?: return
         val uid = snapshot.activeUserId ?: return
         if (snapshot.isSubmittingMock) return
-
         timerJob?.cancel()
+        _uiState.update { it.copy(isSubmittingMock = true, errorMessage = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmittingMock = true, errorMessage = null) }
             val attemptId = "att_${UUID.randomUUID().toString().replace("-", "").take(14)}"
             val scored = mockTestAgent.scoreAttempt(
                 test = active,
@@ -607,7 +774,17 @@ class SpecialistsViewModel(
                 val comp = PerformanceAnalyticsAgent.computeReport(attempts, answers, examTrack, snapshot.analyticsPeriod)
                 if (attempts.isNotEmpty()) {
                     repository.savePerformanceReport(uid, comp.report)
+                    // Sync real weak & strong subjects into Student Memory for Chief Orchestrator / Study Planner
+                    comp.report.weakTopics.take(5).forEach { topic ->
+                        val k = topic.lowercase().replace(Regex("[^a-z0-9]+"), "_").take(50)
+                        if (k.isNotBlank()) repository.upsertMemoryRecord(uid, "weak_topic", k, topic, examTrack.id, "en")
+                    }
+                    comp.report.strongTopics.take(5).forEach { topic ->
+                        val k = topic.lowercase().replace(Regex("[^a-z0-9]+"), "_").take(50)
+                        if (k.isNotBlank()) repository.upsertMemoryRecord(uid, "strong_topic", k, topic, examTrack.id, "en")
+                    }
                 }
+                val memories = repository.loadStudentMemoryList(uid)
                 _uiState.update {
                     it.copy(
                         isSubmittingMock = false,
@@ -615,6 +792,7 @@ class SpecialistsViewModel(
                         lastScoredResult = scored,
                         testAttempts = attempts,
                         testAnswers = answers,
+                        memoryRecords = memories,
                         analyticsComputation = comp,
                         statusMessage = "Test submitted: ${scored.attempt.rawScore} / ${scored.attempt.maxScore} (${scored.attempt.accuracyPercent}% accuracy)."
                     )
@@ -651,12 +829,13 @@ class SpecialistsViewModel(
         val snapshot = _uiState.value
         val uid = snapshot.activeUserId ?: return
         val comp = snapshot.analyticsComputation ?: return
+        if (snapshot.isSavingReport) return
         if (comp.report.attemptsAnalyzed == 0) {
             _uiState.update { it.copy(errorMessage = "Complete at least one mock test before saving an analytics report.") }
             return
         }
+        _uiState.update { it.copy(isSavingReport = true, errorMessage = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSavingReport = true, errorMessage = null) }
             repository.savePerformanceReport(uid, comp.report)
                 .onSuccess {
                     _uiState.update { it.copy(isSavingReport = false, statusMessage = "Saved ${comp.report.periodType} performance report.") }
@@ -664,6 +843,123 @@ class SpecialistsViewModel(
                 .onFailure { err ->
                     _uiState.update { it.copy(isSavingReport = false, errorMessage = err.message ?: "Failed to save report.") }
                 }
+        }
+    }
+
+    // ==================== QUESTION BANK & STUDENT MEMORY ====================
+
+    fun updateQuestionBankFilter(transform: (QuestionBankFilterState) -> QuestionBankFilterState) {
+        _uiState.update { it.copy(questionBankFilter = transform(it.questionBankFilter)) }
+    }
+
+    fun toggleQuestionBookmark(item: QuestionBankItem, examTrack: ExamTrack, language: AppLanguage) {
+        val uid = _uiState.value.activeUserId ?: return
+        val key = "bm_${item.id}".take(70)
+        val existing = _uiState.value.memoryRecords.firstOrNull { it.memoryType == "note" && it.key == key }
+        viewModelScope.launch {
+            if (existing != null) {
+                repository.deleteMemoryRecord(uid, existing.id)
+            } else {
+                repository.upsertMemoryRecord(
+                    userId = uid,
+                    memoryType = "note",
+                    key = key,
+                    value = "${item.subject}: ${item.questionText.take(200)}",
+                    examTrackId = examTrack.id,
+                    languageCode = language.code
+                )
+            }
+            _uiState.update { it.copy(memoryRecords = repository.loadStudentMemoryList(uid)) }
+        }
+    }
+
+    fun toggleQuestionRevised(item: QuestionBankItem, examTrack: ExamTrack, language: AppLanguage) {
+        val uid = _uiState.value.activeUserId ?: return
+        val key = "rev_${item.id}".take(70)
+        val existing = _uiState.value.memoryRecords.firstOrNull { it.memoryType == "strong_topic" && it.key == key }
+        viewModelScope.launch {
+            if (existing != null) {
+                repository.deleteMemoryRecord(uid, existing.id)
+            } else {
+                repository.upsertMemoryRecord(
+                    userId = uid,
+                    memoryType = "strong_topic",
+                    key = key,
+                    value = "Revised: ${item.topic} (${item.questionText.take(120)})",
+                    examTrackId = examTrack.id,
+                    languageCode = language.code
+                )
+            }
+            _uiState.update { it.copy(memoryRecords = repository.loadStudentMemoryList(uid)) }
+        }
+    }
+
+    fun addStudentMemory(
+        memoryType: String,
+        value: String,
+        examTrack: ExamTrack,
+        language: AppLanguage
+    ) {
+        val uid = _uiState.value.activeUserId ?: return
+        val trimmed = value.trim()
+        if (trimmed.isEmpty()) return
+        val key = DeduplicationHash.sha256("$memoryType|$trimmed").take(24)
+        viewModelScope.launch {
+            repository.upsertMemoryRecord(uid, memoryType, key, trimmed, examTrack.id, language.code)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            memoryRecords = repository.loadStudentMemoryList(uid),
+                            statusMessage = "Saved learning record."
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Failed to save record.") }
+                }
+        }
+    }
+
+    fun deleteStudentMemory(memoryId: String) {
+        val uid = _uiState.value.activeUserId ?: return
+        viewModelScope.launch {
+            repository.deleteMemoryRecord(uid, memoryId)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            memoryRecords = repository.loadStudentMemoryList(uid),
+                            statusMessage = "Deleted learning record."
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Failed to delete record.") }
+                }
+        }
+    }
+
+    fun translateAffairsItem(
+        item: CurrentAffairsItemDoc,
+        targetLanguage: AppLanguage
+    ) {
+        if (_uiState.value.isFetchingAffairs) return
+        _uiState.update { it.copy(isFetchingAffairs = true, errorMessage = null) }
+        viewModelScope.launch {
+            try {
+                val translated = currentAffairsAgent.translateVerifiedSummary(item, targetLanguage)
+                _uiState.update {
+                    it.copy(
+                        isFetchingAffairs = false,
+                        statusMessage = "${targetLanguage.englishName} summary:\n$translated"
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isFetchingAffairs = false, errorMessage = e.message ?: "Translation failed.")
+                }
+            }
         }
     }
 
