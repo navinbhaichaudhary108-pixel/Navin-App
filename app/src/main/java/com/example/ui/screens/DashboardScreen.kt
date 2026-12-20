@@ -71,6 +71,8 @@ fun DashboardScreen(
     state: NavinUiState,
     onOpenLanguageSheet: () -> Unit,
     onCycleTheme: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenMenu: () -> Unit,
     onSelectExamTrack: (ExamTrack) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onOpenModule: (DashboardModuleId) -> Unit,
@@ -105,7 +107,9 @@ fun DashboardScreen(
             themeMode = state.themeMode,
             subtitle = copy.subtitle,
             onLanguageClick = onOpenLanguageSheet,
-            onThemeToggleClick = onCycleTheme
+            onThemeToggleClick = onCycleTheme,
+            onNotificationClick = onOpenNotifications,
+            onMenuClick = onOpenMenu
         )
 
         BoxWithConstraints(

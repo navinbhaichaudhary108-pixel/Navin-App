@@ -22,9 +22,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.SettingsBrightness
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -69,92 +70,119 @@ fun NavinBrandTopBar(
     subtitle: String,
     onLanguageClick: () -> Unit,
     onThemeToggleClick: () -> Unit,
+    onNotificationClick: () -> Unit = {},
+    onMenuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val navinColors = NavinTheme.colors
     Surface(
-        color = MaterialTheme.colorScheme.background,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.25.dp, navinColors.goldAccent.copy(alpha = 0.7f)),
-                color = navinColors.navyBanner,
-                modifier = Modifier.size(42.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_navin_foreground_1797761438750),
-                    contentDescription = stringResource(R.string.cd_navin_crest),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.clip(RoundedCornerShape(11.dp))
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Navin App",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Surface(
-                onClick = onLanguageClick,
-                shape = RoundedCornerShape(50),
-                color = navinColors.goldContainer,
-                border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.5f)),
+        Column {
+            Row(
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("top_language_button")
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                if (onMenuClick != null) {
+                    IconButton(
+                        onClick = onMenuClick,
+                        modifier = Modifier.testTag("top_menu_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Menu,
+                            contentDescription = "Open navigation menu",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.2.dp, navinColors.goldAccent.copy(alpha = 0.75f)),
+                    color = navinColors.navyBanner,
+                    modifier = Modifier.size(36.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Translate,
-                        contentDescription = stringResource(R.string.cd_language_selector),
-                        tint = navinColors.onGoldContainer,
-                        modifier = Modifier.size(16.dp)
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_navin_foreground_1797761438750),
+                        contentDescription = stringResource(R.string.cd_navin_crest),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.clip(RoundedCornerShape(9.dp))
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Navin App",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = language.shortBadge,
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                // Compact ગુ / हि / EN switcher badge
+                Surface(
+                    onClick = onLanguageClick,
+                    shape = RoundedCornerShape(10.dp),
+                    color = navinColors.goldContainer,
+                    border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("top_language_button")
+                ) {
+                    val shortTag = when (language) {
+                        AppLanguage.GU -> "ગુ"
+                        AppLanguage.HI -> "हि"
+                        AppLanguage.EN -> "EN"
+                    }
+                    Text(
+                        text = shortTag,
                         style = MaterialTheme.typography.labelMedium,
-                        color = navinColors.onGoldContainer
+                        fontWeight = FontWeight.Bold,
+                        color = navinColors.onGoldContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onThemeToggleClick,
+                    modifier = Modifier.testTag("top_theme_toggle")
+                ) {
+                    Icon(
+                        imageVector = when (themeMode) {
+                            ThemeMode.LIGHT -> Icons.Rounded.DarkMode
+                            ThemeMode.DARK -> Icons.Rounded.LightMode
+                            ThemeMode.SYSTEM -> Icons.Rounded.SettingsBrightness
+                        },
+                        contentDescription = stringResource(R.string.cd_theme_toggle),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onNotificationClick,
+                    modifier = Modifier.testTag("top_notification_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Notifications,
+                        contentDescription = "Notifications",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
-            IconButton(
-                onClick = onThemeToggleClick,
-                modifier = Modifier.testTag("top_theme_toggle")
-            ) {
-                Icon(
-                    imageVector = when (themeMode) {
-                        ThemeMode.LIGHT -> Icons.Rounded.DarkMode
-                        ThemeMode.DARK -> Icons.Rounded.LightMode
-                        ThemeMode.SYSTEM -> Icons.Rounded.SettingsBrightness
-                    },
-                    contentDescription = stringResource(R.string.cd_theme_toggle),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            HorizontalDivider(color = navinColors.cardBorder.copy(alpha = 0.7f))
         }
     }
 }
@@ -170,14 +198,15 @@ fun NavinDetailTopBar(
 ) {
     val navinColors = NavinTheme.colors
     Surface(
-        color = MaterialTheme.colorScheme.background,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
@@ -187,14 +216,14 @@ fun NavinDetailTopBar(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(R.string.cd_back),
-                        tint = MaterialTheme.colorScheme.onBackground
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -210,19 +239,25 @@ fun NavinDetailTopBar(
                 }
                 Surface(
                     onClick = onLanguageClick,
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(10.dp),
                     color = navinColors.goldContainer,
-                    border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.5f)),
                     modifier = Modifier
-                        .padding(end = 8.dp)
+                        .padding(end = 6.dp)
                         .minimumInteractiveComponentSize()
                         .testTag("detail_language_button")
                 ) {
+                    val shortTag = when (language) {
+                        AppLanguage.GU -> "ગુ"
+                        AppLanguage.HI -> "हि"
+                        AppLanguage.EN -> "EN"
+                    }
                     Text(
-                        text = language.shortBadge,
+                        text = shortTag,
                         style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
                         color = navinColors.onGoldContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
             }
@@ -238,9 +273,9 @@ fun Phase1HonestyBanner(
 ) {
     val navinColors = NavinTheme.colors
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         color = navinColors.pendingBg,
-        border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.5f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -251,7 +286,7 @@ fun Phase1HonestyBanner(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(navinColors.goldAccent.copy(alpha = 0.2f)),
+                    .background(navinColors.goldAccent.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -292,7 +327,7 @@ fun DashboardModuleCard(
 
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isHighlighted && !navinColors.isDark) navinColors.navyBanner else MaterialTheme.colorScheme.surface
         ),
@@ -318,10 +353,10 @@ fun DashboardModuleCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(
-                            if (isHighlighted) navinColors.goldAccent.copy(alpha = 0.2f)
+                            if (isHighlighted) navinColors.goldAccent.copy(alpha = 0.22f)
                             else MaterialTheme.colorScheme.primaryContainer
                         ),
                     contentAlignment = Alignment.Center
@@ -330,7 +365,7 @@ fun DashboardModuleCard(
                         imageVector = moduleIcon(moduleId),
                         contentDescription = null,
                         tint = if (isHighlighted) navinColors.goldAccent else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                 }
                 Text(
@@ -375,10 +410,10 @@ fun AgentListCard(
 
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
-            width = if (agentId.isOrchestrator) 1.5.dp else 1.dp,
+            width = if (agentId.isOrchestrator) 1.4.dp else 1.dp,
             color = if (agentId.isOrchestrator) navinColors.goldAccent else navinColors.cardBorder
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -394,8 +429,8 @@ fun AgentListCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(
                         if (agentId.isOrchestrator) navinColors.navyBanner else navinColors.goldContainer
                     ),
@@ -405,7 +440,7 @@ fun AgentListCard(
                     imageVector = agentIcon(agentId),
                     contentDescription = null,
                     tint = if (agentId.isOrchestrator) navinColors.goldAccent else navinColors.onGoldContainer,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(23.dp)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -461,6 +496,57 @@ fun AgentListCard(
     }
 }
 
+/**
+ * Clean MCQ option row strictly using A / B / C / D letter badges — NO redundant bullets.
+ */
+@Composable
+fun McqOptionRow(
+    letter: String,
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val navinColors = NavinTheme.colors
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) navinColors.goldContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) navinColors.goldAccent else navinColors.cardBorder
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (selected) navinColors.navyBanner else MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = letter,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) navinColors.goldAccent else MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
 @Composable
 fun NavinEmptyState(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -472,12 +558,12 @@ fun NavinEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 28.dp, horizontal = 20.dp),
+            .padding(vertical = 26.dp, horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(64.dp)
+                .size(60.dp)
                 .clip(CircleShape)
                 .background(navinColors.goldContainer),
             contentAlignment = Alignment.Center
@@ -486,10 +572,10 @@ fun NavinEmptyState(
                 imageVector = icon,
                 contentDescription = null,
                 tint = navinColors.onGoldContainer,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(28.dp)
             )
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -563,7 +649,7 @@ fun LanguagePickerSheet(
             AppLanguage.entries.forEach { lang ->
                 val selected = lang == currentLanguage
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = if (selected) navinColors.goldContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                     border = BorderStroke(
                         width = if (selected) 1.5.dp else 1.dp,
@@ -572,7 +658,7 @@ fun LanguagePickerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 5.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable { onSelect(lang) }
                         .testTag("language_option_${lang.code}")
                 ) {
@@ -647,7 +733,7 @@ fun ThemePickerSheet(
                     ThemeMode.SYSTEM -> Icons.Rounded.SettingsBrightness
                 }
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = if (selected) navinColors.goldContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                     border = BorderStroke(
                         width = if (selected) 1.5.dp else 1.dp,
@@ -656,7 +742,7 @@ fun ThemePickerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 5.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable { onSelect(mode) }
                         .testTag("theme_option_${mode.storageKey}")
                 ) {
@@ -689,6 +775,41 @@ fun ThemePickerSheet(
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                Text(copy.doneLabel)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotificationsSheet(
+    copy: AppCopy,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+        ) {
+            Text(
+                text = copy.notificationsTitle,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            NavinEmptyState(
+                icon = Icons.Rounded.Notifications,
+                title = copy.missingValue,
+                body = copy.notificationsEmptyBody
+            )
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
                 Text(copy.doneLabel)
             }

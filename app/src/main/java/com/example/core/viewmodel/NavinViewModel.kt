@@ -10,6 +10,7 @@ import com.example.core.model.AgentDraft
 import com.example.core.model.AgentId
 import com.example.core.model.ExamTrack
 import com.example.core.model.FontScaleOption
+import com.example.core.model.GeminiModelOption
 import com.example.core.model.NavinUiState
 import com.example.core.model.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +37,10 @@ class NavinViewModel(
                         language = stored.language,
                         themeMode = stored.themeMode,
                         fontScale = stored.fontScale,
-                        examTrack = stored.examTrack
+                        examTrack = stored.examTrack,
+                        selectedModel = stored.selectedModel,
+                        offlineCacheEnabled = stored.offlineCacheEnabled,
+                        completedNanoTopics = stored.completedNanoTopics
                     )
                 }
             }
@@ -72,6 +76,28 @@ class NavinViewModel(
         viewModelScope.launch { preferencesRepository.setExamTrack(track) }
     }
 
+    fun selectGeminiModel(model: GeminiModelOption) {
+        _uiState.update { it.copy(selectedModel = model) }
+        viewModelScope.launch { preferencesRepository.setSelectedModel(model) }
+    }
+
+    fun setOfflineCacheEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(offlineCacheEnabled = enabled) }
+        viewModelScope.launch { preferencesRepository.setOfflineCacheEnabled(enabled) }
+    }
+
+    fun toggleNanoTopic(topicId: String) {
+        _uiState.update { current ->
+            val updated = if (topicId in current.completedNanoTopics) {
+                current.completedNanoTopics - topicId
+            } else {
+                current.completedNanoTopics + topicId
+            }
+            current.copy(completedNanoTopics = updated)
+        }
+        viewModelScope.launch { preferencesRepository.toggleNanoTopic(topicId) }
+    }
+
     fun updateModuleSearch(query: String) {
         _uiState.update { it.copy(moduleSearchQuery = query) }
     }
@@ -86,6 +112,10 @@ class NavinViewModel(
 
     fun setThemeSheetVisible(visible: Boolean) {
         _uiState.update { it.copy(showThemeSheet = visible) }
+    }
+
+    fun setNotificationSheetVisible(visible: Boolean) {
+        _uiState.update { it.copy(showNotificationSheet = visible) }
     }
 
     fun updateAgentPrompt(agentId: AgentId, prompt: String) {
@@ -123,7 +153,20 @@ class NavinViewModel(
         val timestamp = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         _uiState.update { state ->
             val current = state.agentDrafts[agentId] ?: AgentDraft()
-            state.copy(agentDrafts = state.agentDrafts + (agentId to current.copy(lastValidatedAt = timestamp)))
+            val queued = if (current.prompt.isNotBlank()) {
+                current.submittedQueries + current.prompt.trim()
+            } else {
+                current.submittedQueries
+            }
+            state.copy(
+                agentDrafts = state.agentDrafts + (
+                    agentId to current.copy(
+                        prompt = if (agentId.isOrchestrator && current.prompt.isNotBlank()) "" else current.prompt,
+                        submittedQueries = queued.takeLast(5),
+                        lastValidatedAt = timestamp
+                    )
+                )
+            )
         }
     }
 

@@ -116,7 +116,7 @@ fun AgentWorkspaceScreen(
                 // Hero Agent Identity Card
                 item {
                     Card(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = navinColors.navyBanner),
                         border = BorderStroke(1.2.dp, navinColors.goldAccent.copy(alpha = 0.75f)),
                         modifier = Modifier.fillMaxWidth()
@@ -147,8 +147,8 @@ fun AgentWorkspaceScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         modifier = Modifier
-                                            .size(50.dp)
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(12.dp))
                                             .background(navinColors.goldAccent.copy(alpha = 0.22f)),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -156,7 +156,7 @@ fun AgentWorkspaceScreen(
                                             imageVector = agentIcon(agentId),
                                             contentDescription = null,
                                             tint = navinColors.goldAccent,
-                                            modifier = Modifier.size(26.dp)
+                                            modifier = Modifier.size(25.dp)
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
@@ -181,7 +181,7 @@ fun AgentWorkspaceScreen(
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.height(10.dp))
                                 Text(
                                     text = agentCopy.summary,
                                     style = MaterialTheme.typography.bodyMedium,
@@ -189,12 +189,13 @@ fun AgentWorkspaceScreen(
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(50),
-                                        color = navinColors.onNavyBanner.copy(alpha = 0.12f)
+                                        color = navinColors.onNavyBanner.copy(alpha = 0.14f)
                                     ) {
                                         Text(
                                             text = examTrackDisplayName(state.examTrack, state.language),
@@ -205,10 +206,10 @@ fun AgentWorkspaceScreen(
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(50),
-                                        color = navinColors.goldAccent.copy(alpha = 0.2f)
+                                        color = navinColors.goldAccent.copy(alpha = 0.22f)
                                     ) {
                                         Text(
-                                            text = copy.phase1StatusChip,
+                                            text = state.selectedModel.label,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = navinColors.goldAccent,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -220,11 +221,79 @@ fun AgentWorkspaceScreen(
                     }
                 }
 
-                // Orchestrator quick routing grid
+                // Orchestrator Chat Draft Queue UI
                 if (agentId.isOrchestrator) {
                     item {
                         Card(
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, navinColors.cardBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = copy.orchestratorSpotlightTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (draft.submittedQueries.isEmpty()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = copy.chatEmptyHint,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(12.dp)
+                                        )
+                                    }
+                                } else {
+                                    draft.submittedQueries.forEach { query ->
+                                        // User draft bubble
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.End
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = navinColors.navyBanner
+                                            ) {
+                                                Text(
+                                                    text = query,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = navinColors.onNavyBanner,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                                )
+                                            }
+                                        }
+                                        // Honest Phase 1 system response (NO fake AI!)
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = navinColors.pendingBg,
+                                            border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.5f)),
+                                            modifier = Modifier.fillMaxWidth(0.92f)
+                                        ) {
+                                            Text(
+                                                text = copy.apiNotConnectedBadge,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = navinColors.pendingText,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Orchestrator quick routing grid
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             border = BorderStroke(1.dp, navinColors.cardBorder)
                         ) {
@@ -280,10 +349,10 @@ fun AgentWorkspaceScreen(
                     }
                 }
 
-                // Structured Request Composer (Frontend Contract)
+                // Structured Request Composer
                 item {
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, navinColors.cardBorder)
                     ) {
@@ -301,19 +370,18 @@ fun AgentWorkspaceScreen(
                                 onValueChange = onPromptChange,
                                 placeholder = {
                                     Text(
-                                        text = agentCopy.inputHint,
+                                        text = if (agentId.isOrchestrator) copy.chatPlaceholderHint else agentCopy.inputHint,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
                                 },
                                 minLines = 3,
                                 maxLines = 5,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("agent_prompt_input_${agentId.routeKey}")
                             )
 
-                            // Mode selector chips
                             Text(
                                 text = copy.modeLabel,
                                 style = MaterialTheme.typography.labelLarge,
@@ -324,9 +392,8 @@ fun AgentWorkspaceScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 agentCopy.modes.forEachIndexed { idx, label ->
-                                    val selected = draft.selectedOptionIndex == idx
                                     FilterChip(
-                                        selected = selected,
+                                        selected = draft.selectedOptionIndex == idx,
                                         onClick = { onModeChange(idx) },
                                         label = { Text(label) },
                                         colors = FilterChipDefaults.filterChipColors(
@@ -337,7 +404,6 @@ fun AgentWorkspaceScreen(
                                 }
                             }
 
-                            // Difficulty chips
                             Text(
                                 text = copy.difficultyLabel,
                                 style = MaterialTheme.typography.labelLarge,
@@ -348,9 +414,8 @@ fun AgentWorkspaceScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 copy.difficultyOptions.forEachIndexed { idx, label ->
-                                    val selected = draft.selectedDifficultyIndex == idx
                                     FilterChip(
-                                        selected = selected,
+                                        selected = draft.selectedDifficultyIndex == idx,
                                         onClick = { onDifficultyChange(idx) },
                                         label = { Text(label) },
                                         colors = FilterChipDefaults.filterChipColors(
@@ -361,7 +426,6 @@ fun AgentWorkspaceScreen(
                                 }
                             }
 
-                            // Count stepper for relevant agents
                             if (agentId == AgentId.MCQ_GENERATION || agentId == AgentId.MOCK_TEST || agentId == AgentId.STUDY_PLANNER) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -397,19 +461,22 @@ fun AgentWorkspaceScreen(
 
                             Button(
                                 onClick = onValidateDraft,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
+                                    .height(48.dp)
                                     .testTag("agent_validate_button_${agentId.routeKey}")
                             ) {
                                 Icon(Icons.Rounded.Verified, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(text = copy.validateConfigCta, style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    text = if (agentId.isOrchestrator) copy.sendQueryCta else copy.validateConfigCta,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
                             }
 
                             if (draft.lastValidatedAt != null) {
@@ -447,10 +514,10 @@ fun AgentWorkspaceScreen(
                     }
                 }
 
-                // Responsibilities & Workflow Pipeline
+                // Responsibilities
                 item {
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, navinColors.cardBorder)
                     ) {
@@ -458,36 +525,27 @@ fun AgentWorkspaceScreen(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = copy.responsibilitiesTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Text(copy.responsibilitiesTitle, style = MaterialTheme.typography.titleMedium)
                             agentCopy.responsibilities.forEach { responsibility ->
                                 Row(verticalAlignment = Alignment.Top) {
                                     Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
                                         contentDescription = null,
                                         tint = navinColors.goldAccentStrong,
-                                        modifier = Modifier
-                                            .padding(top = 2.dp)
-                                            .size(18.dp)
+                                        modifier = Modifier.padding(top = 2.dp).size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = responsibility,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                    Text(responsibility, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }
                     }
                 }
 
+                // Pipeline
                 item {
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, navinColors.cardBorder)
                     ) {
@@ -495,11 +553,7 @@ fun AgentWorkspaceScreen(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = copy.pipelineTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Text(copy.pipelineTitle, style = MaterialTheme.typography.titleMedium)
                             agentCopy.pipelineSteps.forEachIndexed { idx, step ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
@@ -509,45 +563,28 @@ fun AgentWorkspaceScreen(
                                             .background(MaterialTheme.colorScheme.primaryContainer),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(
-                                            text = "${idx + 1}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
+                                        Text("${idx + 1}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = step,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                    Text(step, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }
                     }
                 }
 
-                // Expected Output Schema Preview
+                // Schema
                 item {
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, navinColors.cardBorder)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Code,
-                                    contentDescription = null,
-                                    tint = navinColors.goldAccentStrong,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Icon(Icons.Rounded.Code, contentDescription = null, tint = navinColors.goldAccentStrong, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = copy.outputSchemaTitle,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Text(copy.outputSchemaTitle, style = MaterialTheme.typography.titleMedium)
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Surface(
@@ -556,12 +593,7 @@ fun AgentWorkspaceScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(
-                                        text = "{",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Text("{", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                                     agentCopy.outputSchemaFields.forEachIndexed { idx, field ->
                                         val comma = if (idx < agentCopy.outputSchemaFields.lastIndex) "," else ""
                                         Text(
@@ -571,12 +603,7 @@ fun AgentWorkspaceScreen(
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                     }
-                                    Text(
-                                        text = "}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Text("}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                                 }
                             }
                         }
@@ -587,38 +614,23 @@ fun AgentWorkspaceScreen(
                 item {
                     OutlinedButton(
                         onClick = { onOpenLinkedModule(agentId.linkedModule) },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, navinColors.goldAccent),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .height(48.dp)
                             .testTag("agent_linked_module_button")
                     ) {
-                        Icon(
-                            imageVector = moduleIcon(agentId.linkedModule),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Icon(moduleIcon(agentId.linkedModule), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "${copy.linkedModuleLabel}: ${linkedModuleCopy.title}",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Text("${copy.linkedModuleLabel}: ${linkedModuleCopy.title}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                 }
 
-                item {
-                    Phase1HonestyBanner(copy = copy)
-                }
-
-                item { Spacer(modifier = Modifier.height(16.dp)) }
+                item { Phase1HonestyBanner(copy = copy) }
+                item { Spacer(modifier = Modifier.height(14.dp)) }
             }
         }
     }

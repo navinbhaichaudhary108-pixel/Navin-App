@@ -49,9 +49,15 @@ import com.example.core.localization.moduleCopyFor
 import com.example.core.model.AgentId
 import com.example.core.model.DashboardModuleId
 import com.example.core.model.NavinUiState
+import com.example.ui.components.AnalyticsCanvasPreview
+import com.example.ui.components.McqLayoutPreview
+import com.example.ui.components.MockTestLayoutPreview
 import com.example.ui.components.NavinDetailTopBar
 import com.example.ui.components.NavinEmptyState
+import com.example.ui.components.PdfLibraryPreview
 import com.example.ui.components.Phase1HonestyBanner
+import com.example.ui.components.PrintableNotesPreview
+import com.example.ui.components.StudyPlannerPreview
 import com.example.ui.components.agentIcon
 import com.example.ui.components.moduleIcon
 import com.example.ui.theme.NavinTheme
@@ -95,24 +101,24 @@ fun ModuleDetailScreen(
                 // Header card
                 item {
                     Card(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = navinColors.navyBanner),
-                        border = BorderStroke(1.2.dp, navinColors.goldAccent.copy(alpha = 0.65f))
+                        border = BorderStroke(1.2.dp, navinColors.goldAccent.copy(alpha = 0.7f))
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(navinColors.goldAccent.copy(alpha = 0.2f)),
+                                        .size(46.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(navinColors.goldAccent.copy(alpha = 0.22f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = moduleIcon(moduleId),
                                         contentDescription = null,
                                         tint = navinColors.goldAccent,
-                                        modifier = Modifier.size(26.dp)
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
@@ -129,7 +135,7 @@ fun ModuleDetailScreen(
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = moduleCopy.description,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -162,25 +168,35 @@ fun ModuleDetailScreen(
                     }
                 }
 
-                // Empty honest workspace preview
+                // Module-specific interactive Phase 1 frontend UI
                 item {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, navinColors.cardBorder)
-                    ) {
-                        NavinEmptyState(
-                            icon = moduleIcon(moduleId),
-                            title = "${moduleCopy.filterTabs.getOrNull(selectedTab).orEmpty()} • ${copy.emptyWorkspaceTitle}",
-                            body = copy.emptyWorkspaceBody
-                        )
+                    when (moduleId) {
+                        DashboardModuleId.MCQ_PRACTICE, DashboardModuleId.PYQ -> McqLayoutPreview(copy = copy)
+                        DashboardModuleId.MOCK_TEST -> MockTestLayoutPreview(copy = copy)
+                        DashboardModuleId.PERFORMANCE_ANALYTICS -> AnalyticsCanvasPreview(copy = copy)
+                        DashboardModuleId.STUDY_PLANNER -> StudyPlannerPreview(copy = copy)
+                        DashboardModuleId.PDF_KNOWLEDGE_BASE -> PdfLibraryPreview(copy = copy)
+                        DashboardModuleId.STUDY_NOTES -> PrintableNotesPreview(copy = copy)
+                        else -> {
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, navinColors.cardBorder)
+                            ) {
+                                NavinEmptyState(
+                                    icon = moduleIcon(moduleId),
+                                    title = "${moduleCopy.filterTabs.getOrNull(selectedTab).orEmpty()} • ${copy.missingValue}",
+                                    body = copy.emptyWorkspaceBody
+                                )
+                            }
+                        }
                     }
                 }
 
                 // Planned capabilities checklist
                 item {
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, navinColors.cardBorder)
                     ) {
@@ -220,9 +236,9 @@ fun ModuleDetailScreen(
                     val agentCopy = agentCopyFor(linkedAgent, state.language)
                     item {
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = navinColors.goldContainer.copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.6f)),
+                            shape = RoundedCornerShape(16.dp),
+                            color = navinColors.goldContainer.copy(alpha = 0.65f),
+                            border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.65f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -279,11 +295,8 @@ fun ModuleDetailScreen(
                     }
                 }
 
-                item {
-                    Phase1HonestyBanner(copy = copy)
-                }
-
-                item { Spacer(modifier = Modifier.height(16.dp)) }
+                item { Phase1HonestyBanner(copy = copy) }
+                item { Spacer(modifier = Modifier.height(14.dp)) }
             }
         }
     }

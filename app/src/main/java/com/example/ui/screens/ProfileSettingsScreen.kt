@@ -23,7 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.SettingsBrightness
 import androidx.compose.material3.Card
@@ -33,6 +35,8 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -51,6 +55,7 @@ import com.example.core.localization.fontScaleLabel
 import com.example.core.localization.themeModeLabel
 import com.example.core.model.ExamTrack
 import com.example.core.model.FontScaleOption
+import com.example.core.model.GeminiModelOption
 import com.example.core.model.NavinUiState
 import com.example.core.model.ThemeMode
 import com.example.ui.components.NavinBrandTopBar
@@ -63,10 +68,14 @@ fun ProfileSettingsScreen(
     state: NavinUiState,
     onOpenLanguageSheet: () -> Unit,
     onCycleTheme: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenMenu: () -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onSelectFontScale: (FontScaleOption) -> Unit,
-    onSelectExamTrack: (ExamTrack) -> Unit
+    onSelectExamTrack: (ExamTrack) -> Unit,
+    onSelectModel: (GeminiModelOption) -> Unit,
+    onToggleOfflineCache: (Boolean) -> Unit
 ) {
     val copy = appCopyFor(state.language)
     val navinColors = NavinTheme.colors
@@ -81,7 +90,9 @@ fun ProfileSettingsScreen(
             themeMode = state.themeMode,
             subtitle = copy.profileSubtitle,
             onLanguageClick = onOpenLanguageSheet,
-            onThemeToggleClick = onCycleTheme
+            onThemeToggleClick = onCycleTheme,
+            onNotificationClick = onOpenNotifications,
+            onMenuClick = onOpenMenu
         )
 
         Box(
@@ -98,7 +109,7 @@ fun ProfileSettingsScreen(
                 // App Identity Card
                 item {
                     Card(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = navinColors.navyBanner),
                         border = BorderStroke(1.2.dp, navinColors.goldAccent.copy(alpha = 0.7f))
                     ) {
@@ -109,30 +120,22 @@ fun ProfileSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.25.dp, navinColors.goldAccent),
                                 color = navinColors.navyBannerElevated,
-                                modifier = Modifier.size(62.dp)
+                                modifier = Modifier.size(60.dp)
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.ic_navin_foreground_1797761438750),
                                     contentDescription = stringResource(R.string.cd_navin_crest),
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.clip(RoundedCornerShape(15.dp))
+                                    modifier = Modifier.clip(RoundedCornerShape(13.dp))
                                 )
                             }
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = copy.appName,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = navinColors.onNavyBanner
-                                )
-                                Text(
-                                    text = copy.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = navinColors.goldAccent
-                                )
+                                Text(copy.appName, style = MaterialTheme.typography.headlineSmall, color = navinColors.onNavyBanner)
+                                Text(copy.subtitle, style = MaterialTheme.typography.bodySmall, color = navinColors.goldAccent)
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Surface(
                                     shape = RoundedCornerShape(50),
@@ -150,10 +153,97 @@ fun ProfileSettingsScreen(
                     }
                 }
 
+                // API & Model Configuration Placeholder (Safe — zero keys stored!)
+                item {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, navinColors.cardBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Key, contentDescription = null, tint = navinColors.goldAccentStrong, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(copy.apiConfigSectionTitle, style = MaterialTheme.typography.titleMedium)
+                            }
+                            Text(copy.apiConfigSubtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = navinColors.pendingBg,
+                                border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(copy.apiKeyStatusLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(copy.missingValue, style = MaterialTheme.typography.labelLarge, color = navinColors.pendingText)
+                                }
+                            }
+
+                            Text(copy.apiModelLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                GeminiModelOption.entries.forEach { model ->
+                                    FilterChip(
+                                        selected = model == state.selectedModel,
+                                        onClick = { onSelectModel(model) },
+                                        label = { Text(model.label) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = navinColors.goldContainer,
+                                            selectedLabelColor = navinColors.onGoldContainer
+                                        ),
+                                        modifier = Modifier.testTag("settings_model_${model.id}")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Offline Cache Toggle
+                item {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, navinColors.cardBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(copy.offlineCacheLabel, style = MaterialTheme.typography.titleSmall)
+                                Text(copy.offlineCacheDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = state.offlineCacheEnabled,
+                                onCheckedChange = onToggleOfflineCache,
+                                colors = SwitchDefaults.colors(checkedTrackColor = navinColors.goldAccentStrong),
+                                modifier = Modifier.testTag("settings_offline_toggle")
+                            )
+                        }
+                    }
+                }
+
                 // Language selector
                 item {
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, navinColors.cardBorder)
                     ) {
@@ -161,15 +251,11 @@ fun ProfileSettingsScreen(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = copy.languageSectionTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Text(copy.languageSectionTitle, style = MaterialTheme.typography.titleMedium)
                             AppLanguage.entries.forEach { lang ->
                                 val selected = lang == state.language
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     color = if (selected) navinColors.goldContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                     border = BorderStroke(
                                         width = if (selected) 1.5.dp else 1.dp,
@@ -177,7 +263,7 @@ fun ProfileSettingsScreen(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(12.dp))
                                         .clickable { onSelectLanguage(lang) }
                                         .testTag("settings_lang_${lang.code}")
                                 ) {
@@ -186,24 +272,11 @@ fun ProfileSettingsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = lang.nativeLabel,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = lang.englishName,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            Text(lang.nativeLabel, style = MaterialTheme.typography.titleSmall)
+                                            Text(lang.englishName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                         if (selected) {
-                                            Icon(
-                                                Icons.Rounded.CheckCircle,
-                                                contentDescription = null,
-                                                tint = navinColors.goldAccentStrong,
-                                                modifier = Modifier.size(20.dp)
-                                            )
+                                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = navinColors.goldAccentStrong, modifier = Modifier.size(20.dp))
                                         }
                                     }
                                 }
@@ -215,7 +288,7 @@ fun ProfileSettingsScreen(
                 // Theme mode selector
                 item {
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, navinColors.cardBorder)
                     ) {
@@ -223,11 +296,7 @@ fun ProfileSettingsScreen(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = copy.themeSectionTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Text(copy.themeSectionTitle, style = MaterialTheme.typography.titleMedium)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -241,7 +310,7 @@ fun ProfileSettingsScreen(
                                     }
                                     Surface(
                                         onClick = { onSelectThemeMode(mode) },
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         color = if (selected) navinColors.goldContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                         border = BorderStroke(
                                             width = if (selected) 1.5.dp else 1.dp,
@@ -255,18 +324,9 @@ fun ProfileSettingsScreen(
                                             modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
-                                            Icon(
-                                                imageVector = icon,
-                                                contentDescription = null,
-                                                tint = if (selected) navinColors.onGoldContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(20.dp)
-                                            )
+                                            Icon(icon, contentDescription = null, tint = if (selected) navinColors.onGoldContainer else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                                             Spacer(modifier = Modifier.height(6.dp))
-                                            Text(
-                                                text = themeModeLabel(mode, copy),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
+                                            Text(themeModeLabel(mode, copy), style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
                                 }
@@ -275,10 +335,10 @@ fun ProfileSettingsScreen(
                     }
                 }
 
-                // Font scale selector (Accessibility)
+                // Font scale selector
                 item {
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, navinColors.cardBorder)
                     ) {
@@ -286,11 +346,7 @@ fun ProfileSettingsScreen(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = copy.fontSizeSectionTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Text(copy.fontSizeSectionTitle, style = MaterialTheme.typography.titleMedium)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -314,10 +370,10 @@ fun ProfileSettingsScreen(
                     }
                 }
 
-                // Exam track selector
+                // All 10 Gujarat + UPSC Exam Tracks
                 item {
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, navinColors.cardBorder)
                     ) {
@@ -325,11 +381,7 @@ fun ProfileSettingsScreen(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = copy.examTrackSectionTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Text(copy.examTrackSectionTitle, style = MaterialTheme.typography.titleMedium)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -352,19 +404,15 @@ fun ProfileSettingsScreen(
                     }
                 }
 
-                // Security & Architecture checklist
+                // Security Checklist
                 item {
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, navinColors.cardBorder)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = copy.architectureSectionTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Text(copy.architectureSectionTitle, style = MaterialTheme.typography.titleMedium)
                             Spacer(modifier = Modifier.height(6.dp))
                             SecurityChecklistRow(copy.securityRuleNoFakeAi)
                             SecurityChecklistRow(copy.securityRuleNoExposedKeys)

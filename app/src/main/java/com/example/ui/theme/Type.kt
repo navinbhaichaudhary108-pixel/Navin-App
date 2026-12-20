@@ -23,17 +23,11 @@ val NotoSansDevanagariFamily = FontFamily(
     Font(R.font.noto_sans_devanagari, FontWeight.Bold)
 )
 
-val PlusJakartaSansFamily = FontFamily(
-    Font(R.font.plus_jakarta_sans, FontWeight.Normal),
-    Font(R.font.plus_jakarta_sans, FontWeight.Medium),
-    Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
-    Font(R.font.plus_jakarta_sans, FontWeight.Bold)
-)
-
-val PlayfairDisplayFamily = FontFamily(
-    Font(R.font.playfair_display, FontWeight.Normal),
-    Font(R.font.playfair_display, FontWeight.SemiBold),
-    Font(R.font.playfair_display, FontWeight.Bold)
+val InterFontFamily = FontFamily(
+    Font(R.font.inter, FontWeight.Normal),
+    Font(R.font.inter, FontWeight.Medium),
+    Font(R.font.inter, FontWeight.SemiBold),
+    Font(R.font.inter, FontWeight.Bold)
 )
 
 fun buildNavinTypography(
@@ -44,12 +38,12 @@ fun buildNavinTypography(
     val displayFamily = when (language) {
         AppLanguage.GU -> NotoSansGujaratiFamily
         AppLanguage.HI -> NotoSansDevanagariFamily
-        AppLanguage.EN -> PlayfairDisplayFamily
+        AppLanguage.EN -> InterFontFamily
     }
     val bodyFamily = when (language) {
         AppLanguage.GU -> NotoSansGujaratiFamily
         AppLanguage.HI -> NotoSansDevanagariFamily
-        AppLanguage.EN -> PlusJakartaSansFamily
+        AppLanguage.EN -> InterFontFamily
     }
     // Indic scripts (Gujarati/Devanagari) need extra line-height for matras and ascenders.
     val lineBoost = if (isIndic) 1.18f else 1.0f

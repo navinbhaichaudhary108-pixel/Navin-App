@@ -28,10 +28,14 @@ enum class FontScaleOption(val storageKey: String, val multiplier: Float) {
 enum class ExamTrack(val id: String, val shortCode: String) {
     GPSC_1_2("gpsc_1_2", "GPSC 1-2"),
     DYSO("dyso", "DySO"),
+    STI("sti", "STI"),
     PSI("psi", "PSI"),
+    CCE("cce", "CCE"),
+    GSSSB("gsssb", "GSSSB"),
+    FOREST_GUARD("forest_guard", "Vanpal"),
     TALATI("talati", "Talati"),
-    BIN_SACHIVALAY("bin_sachivalay", "Bin Sach."),
-    UPSC_CSE("upsc_cse", "UPSC CSE");
+    CLERK("clerk", "Clerk"),
+    UPSC_CSE("upsc_cse", "UPSC");
 
     companion object {
         fun fromId(id: String?): ExamTrack =
@@ -39,10 +43,22 @@ enum class ExamTrack(val id: String, val shortCode: String) {
     }
 }
 
+enum class GeminiModelOption(val id: String, val label: String) {
+    FLASH_25("gemini-2.5-flash", "Gemini 2.5 Flash"),
+    PRO_25("gemini-2.5-pro", "Gemini 2.5 Pro"),
+    FLASH_20("gemini-2.0-flash", "Gemini 2.0 Flash");
+
+    companion object {
+        fun fromId(id: String?): GeminiModelOption =
+            entries.firstOrNull { it.id == id } ?: FLASH_25
+    }
+}
+
 enum class AppTab {
     HOME,
-    AGENTS,
-    STUDY_HUB,
+    AI_HUB,
+    PRACTICE,
+    SYLLABUS,
     PROFILE
 }
 
@@ -117,6 +133,7 @@ data class AgentDraft(
     val selectedOptionIndex: Int = 0,
     val selectedDifficultyIndex: Int = 1,
     val selectedCount: Int = 10,
+    val submittedQueries: List<String> = emptyList(),
     val lastValidatedAt: String? = null
 )
 
@@ -125,9 +142,13 @@ data class NavinUiState(
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     val fontScale: FontScaleOption = FontScaleOption.STANDARD,
     val examTrack: ExamTrack = ExamTrack.GPSC_1_2,
+    val selectedModel: GeminiModelOption = GeminiModelOption.FLASH_25,
+    val offlineCacheEnabled: Boolean = true,
+    val completedNanoTopics: Set<String> = emptySet(),
     val moduleSearchQuery: String = "",
     val selectedAgentCategory: AgentCategory? = null,
     val agentDrafts: Map<AgentId, AgentDraft> = emptyMap(),
     val showLanguageSheet: Boolean = false,
-    val showThemeSheet: Boolean = false
+    val showThemeSheet: Boolean = false,
+    val showNotificationSheet: Boolean = false
 )

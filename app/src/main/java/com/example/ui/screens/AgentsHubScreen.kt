@@ -54,6 +54,8 @@ fun AgentsHubScreen(
     state: NavinUiState,
     onOpenLanguageSheet: () -> Unit,
     onCycleTheme: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenMenu: () -> Unit,
     onSelectCategory: (AgentCategory?) -> Unit,
     onOpenAgent: (AgentId) -> Unit
 ) {
@@ -78,7 +80,9 @@ fun AgentsHubScreen(
             themeMode = state.themeMode,
             subtitle = copy.agentsHubSubtitle,
             onLanguageClick = onOpenLanguageSheet,
-            onThemeToggleClick = onCycleTheme
+            onThemeToggleClick = onCycleTheme,
+            onNotificationClick = onOpenNotifications,
+            onMenuClick = onOpenMenu
         )
 
         Box(
