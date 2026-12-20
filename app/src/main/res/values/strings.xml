@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Navin App</string>
+    <string name="brand_tagline">Gujarat Govt Exams &amp; UPSC Platform</string>
+    <string name="cd_navin_crest">Navin App Emblem</string>
+    <string name="cd_hero_banner">Gujarat heritage architectural banner</string>
+    <string name="cd_orchestrator_diagram">Multi-agent orchestration constellation diagram</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_language_selector">Select language</string>
+    <string name="cd_theme_toggle">Switch color theme</string>
+    <string name="cd_search_clear">Clear search</string>
+    <string name="cd_open_module">Open module</string>
+    <string name="cd_open_agent">Open agent workspace</string>
+</resources>

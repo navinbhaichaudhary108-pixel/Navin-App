@@ -1,0 +1,6 @@
+{
+  "name": "Navin App",
+  "description": "Multi-Agent preparation platform for Gujarat Government Competitive Examinations and UPSC in Gujarati, Hindi, and English.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
