@@ -16,11 +16,19 @@
     @com.google.firebase.firestore.ServerTimestamp <fields>;
 }
 
-# Firebase Auth, App Check, AI Logic & Play Services Credentials
+# Firebase Auth, App Check, Recaptcha, AI Logic & Play Services Credentials
 -keep class com.google.firebase.appcheck.** { *; }
+-keep class com.google.firebase.components.** { *; }
+-keep class com.google.firebase.firestore.** { *; }
+-keep class com.google.firebase.ai.** { *; }
+-keep class com.google.android.recaptcha.** { *; }
+-keep class com.google.android.gms.recaptchabase.** { *; }
 -keep class androidx.credentials.** { *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }
+-keep class androidx.datastore.** { *; }
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
 -dontwarn com.google.errorprone.annotations.**
+-dontwarn io.grpc.**
 
 # pdfbox-android (uses reflective font/cmap loading)
 -keep class com.tom_roush.pdfbox.** { *; }

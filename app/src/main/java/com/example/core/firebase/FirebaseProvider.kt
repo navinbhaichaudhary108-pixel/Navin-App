@@ -2,6 +2,7 @@ package com.example.core.firebase
 
 import android.content.Context
 import com.example.R
+import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
 
 /**
@@ -16,7 +17,11 @@ object FirebaseProvider {
         cachedDb?.let { return it }
         return synchronized(this) {
             cachedDb ?: run {
-                val databaseId = context.applicationContext.getString(R.string.firestore_database_id)
+                val appContext = context.applicationContext ?: context
+                if (FirebaseApp.getApps(appContext).isEmpty()) {
+                    FirebaseApp.initializeApp(appContext)
+                }
+                val databaseId = appContext.getString(R.string.firestore_database_id)
                 FirebaseFirestore.getInstance(databaseId).also { cachedDb = it }
             }
         }

@@ -134,14 +134,14 @@ fun ProfileSettingsScreen(
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.25.dp, navinColors.goldAccent),
-                                color = navinColors.navyBannerElevated,
+                                color = androidx.compose.ui.graphics.Color.White,
                                 modifier = Modifier.size(60.dp)
                             ) {
                                 Image(
-                                    painter = painterResource(id = R.drawable.ic_navin_foreground_1797761438750),
+                                    painter = painterResource(id = R.drawable.ic_navin_logo),
                                     contentDescription = stringResource(R.string.cd_navin_crest),
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.clip(RoundedCornerShape(13.dp))
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.padding(3.dp).clip(RoundedCornerShape(11.dp))
                                 )
                             }
                             Spacer(modifier = Modifier.width(14.dp))

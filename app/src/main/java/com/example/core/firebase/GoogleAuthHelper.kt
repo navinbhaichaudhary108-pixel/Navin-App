@@ -100,8 +100,8 @@ object GoogleAuthHelper {
             null
         } catch (_: GetCredentialException) {
             null
-        } catch (e: Exception) {
-            Log.d(TAG, "Silent sign-in skipped: ${e.message}")
+        } catch (t: Throwable) {
+            Log.d(TAG, "Silent sign-in skipped: ${t.message}")
             null
         }
     }

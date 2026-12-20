@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -104,14 +105,14 @@ fun NavinBrandTopBar(
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(1.2.dp, navinColors.goldAccent.copy(alpha = 0.75f)),
-                    color = navinColors.navyBanner,
+                    color = Color.White,
                     modifier = Modifier.size(36.dp)
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.ic_navin_foreground_1797761438750),
+                        painter = painterResource(id = R.drawable.ic_navin_logo),
                         contentDescription = stringResource(R.string.cd_navin_crest),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.clip(RoundedCornerShape(9.dp))
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.padding(2.dp).clip(RoundedCornerShape(8.dp))
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))

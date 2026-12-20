@@ -77,8 +77,13 @@ interface OrchestratorPersistence {
 
 class OrchestratorRepository(
     context: Context,
-    private val db: FirebaseFirestore = FirebaseProvider.firestore(context)
+    injectedDb: FirebaseFirestore? = null
 ) : OrchestratorPersistence {
+
+    private val appContext = context.applicationContext ?: context
+    private val db: FirebaseFirestore by lazy {
+        injectedDb ?: FirebaseProvider.firestore(appContext)
+    }
 
     private fun requireUid(expectedUserId: String? = null): String {
         val current = GoogleAuthHelper.currentUserId()

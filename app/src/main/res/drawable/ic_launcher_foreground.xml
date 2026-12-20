@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_navin_foreground_1797761438750"
+        android:drawable="@drawable/ic_navin_logo"
         android:gravity="center" />
 </layer-list>
