@@ -119,9 +119,9 @@ object AgentRegistry {
                 fields = listOf("patterns", "verifiedPyqCount", "sourcesAvailable"),
                 description = "Trend analysis backed only by verified PYQ records"
             ),
-            operationalStatus = OperationalStatus.NOT_CONNECTED,
-            statusNote = "Not yet connected to a verified PYQ database (Phase 3). Refuses to fabricate PYQs.",
-            errorHandlingPolicy = "Return honest not_connected status; allow Research Agent to discuss general exam topics."
+            operationalStatus = OperationalStatus.OPERATIONAL,
+            statusNote = "Live (Phase 3): Analyzes real imported PYQs from uploaded PDFs. Refuses to fabricate PYQs.",
+            errorHandlingPolicy = "Return honest empty-state notice when no verified papers are imported."
         ),
         SpecialistAgentSpec(
             id = MCQ_AGENT,
@@ -163,9 +163,9 @@ object AgentRegistry {
                 fields = listOf("briefings", "staticGkLinks", "sourcesAvailable"),
                 description = "Current affairs items with verification metadata"
             ),
-            operationalStatus = OperationalStatus.NOT_CONNECTED,
-            statusNote = "Live verified news feed not yet connected (Phase 3).",
-            errorHandlingPolicy = "Explicitly report no live news feed; never fabricate recent headlines or dates."
+            operationalStatus = OperationalStatus.OPERATIONAL,
+            statusNote = "Live (Phase 3): Grounded via Firebase AI Logic Google Search with real source URLs and deduplication.",
+            errorHandlingPolicy = "Flag missing grounding citations explicitly; never invent recent headlines or URLs."
         ),
         SpecialistAgentSpec(
             id = TUTOR_AGENT,
@@ -207,9 +207,9 @@ object AgentRegistry {
                 fields = listOf("testBlueprint", "status", "attemptId"),
                 description = "Timed examination session state"
             ),
-            operationalStatus = OperationalStatus.NOT_CONNECTED,
-            statusNote = "Interactive timed mock exam runner backend pending Phase 3.",
-            errorHandlingPolicy = "Return honest not_connected status and guide student to Practice Mock layout."
+            operationalStatus = OperationalStatus.OPERATIONAL,
+            statusNote = "Live (Phase 3): Generates 25/50/100-question tests with timer, negative marking, and Firestore attempt saving.",
+            errorHandlingPolicy = "Batch generation in chunks of 10 with deduplication; report partial errors honestly."
         ),
         SpecialistAgentSpec(
             id = ANALYTICS_AGENT,
@@ -229,9 +229,9 @@ object AgentRegistry {
                 fields = listOf("accuracySummary", "weakTopics", "strongTopics"),
                 description = "Verified performance breakdown"
             ),
-            operationalStatus = OperationalStatus.NOT_CONNECTED,
-            statusNote = "Requires persisted mock/MCQ attempt records (Phase 3). Never fabricates scores.",
-            errorHandlingPolicy = "Report missing attempt data honestly and coordinate Study Planner with general guidance."
+            operationalStatus = OperationalStatus.OPERATIONAL,
+            statusNote = "Live (Phase 3): Computes real accuracy, timing, weak/strong subjects, and trends from submitted attempts.",
+            errorHandlingPolicy = "Report empty state honestly when no attempts exist; never fabricate student scores."
         ),
         SpecialistAgentSpec(
             id = KNOWLEDGE_AGENT,
@@ -251,9 +251,9 @@ object AgentRegistry {
                 fields = listOf("summary", "keyPoints", "pageCitations"),
                 description = "Grounded document summary"
             ),
-            operationalStatus = OperationalStatus.NOT_CONNECTED,
-            statusNote = "PDF upload, parsing, and indexing pipeline not yet connected (Phase 3).",
-            errorHandlingPolicy = "Honest not_connected response; never pretend to read an unattached PDF."
+            operationalStatus = OperationalStatus.OPERATIONAL,
+            statusNote = "Live (Phase 3): Extracts PDF text on-device with pdfbox-android, chunks by page, and answers with citations.",
+            errorHandlingPolicy = "Mark scanned/image PDFs as requiring OCR; never claim unextracted PDFs are processed."
         ),
         SpecialistAgentSpec(
             id = STUDY_PLANNER_AGENT,

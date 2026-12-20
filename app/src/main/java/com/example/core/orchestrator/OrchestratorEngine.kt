@@ -2,6 +2,13 @@ package com.example.core.orchestrator
 
 import com.example.core.localization.AppLanguage
 import com.example.core.model.ExamTrack
+import com.example.core.specialists.CurrentAffairsAgent
+import com.example.core.specialists.GroundedSearchGateway
+import com.example.core.specialists.KnowledgeBaseAgent
+import com.example.core.specialists.MockTestAgent
+import com.example.core.specialists.PerformanceAnalyticsAgent
+import com.example.core.specialists.PyqAnalysisAgent
+import com.example.core.specialists.SpecialistsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
@@ -47,9 +54,15 @@ data class OrchestratorExecutionResult(
 class OrchestratorEngine(
     private val aiGateway: OrchestratorAiGateway,
     private val persistence: OrchestratorPersistence? = null,
+    private val specialistsRepo: SpecialistsRepository? = null,
+    private val searchGateway: GroundedSearchGateway? = null,
     private val maxRetries: Int = 2,
     private val taskTimeoutMs: Long = OrchestratorAiGateway.PRIMARY_TIMEOUT_MS
 ) {
+    private val pyqAgent = PyqAnalysisAgent(aiGateway)
+    private val mockTestAgent = MockTestAgent(aiGateway)
+    private val knowledgeAgent = KnowledgeBaseAgent(aiGateway)
+    private val currentAffairsAgent = searchGateway?.let { CurrentAffairsAgent(it, aiGateway) }
 
     suspend fun execute(
         userId: String?,
@@ -179,6 +192,7 @@ class OrchestratorEngine(
                         } else {
                             updateSnapshot(idx, snap.copy(status = TaskExecutionStatus.RUNNING))
                             val outcome = executeSingleAgentWithRetry(
+                                userId = userId,
                                 spec = spec,
                                 query = query,
                                 plan = plan,
@@ -215,6 +229,7 @@ class OrchestratorEngine(
                 }
                 updateSnapshot(idx, snap.copy(status = TaskExecutionStatus.RUNNING))
                 val outcome = executeSingleAgentWithRetry(
+                    userId = userId,
                     spec = spec,
                     query = query,
                     plan = plan,
@@ -342,6 +357,7 @@ class OrchestratorEngine(
     }
 
     private suspend fun executeSingleAgentWithRetry(
+        userId: String?,
         spec: SpecialistAgentSpec,
         query: String,
         plan: RoutingPlan,
@@ -351,6 +367,152 @@ class OrchestratorEngine(
         preferredModelId: String
     ): AgentCallOutcome {
         val startMs = System.currentTimeMillis()
+        val responseLang = plan.languageResolution.responseLanguage
+
+        // Route the 5 Phase 3 specialists to their real domain engines
+        when (spec.id) {
+            AgentRegistry.PYQ_AGENT -> {
+                return runCatching {
+                    val pyqs = if (!userId.isNullOrBlank()) {
+                        specialistsRepo?.loadPyqQuestions(userId, plan.detectedExamTrack.id).orEmpty()
+                    } else emptyList()
+                    val report = pyqAgent.analyzeRecords(pyqs, responseLang)
+                    AgentCallOutcome.Success(
+                        agentId = spec.id,
+                        summary = "${report.totalVerifiedQuestions} verified PYQs analyzed",
+                        body = report.summaryText,
+                        mcqs = emptyList(),
+                        modelUsed = "pyq_analyzer",
+                        fallbackUsed = false,
+                        retriesUsed = 0,
+                        durationMs = System.currentTimeMillis() - startMs
+                    )
+                }.getOrElse { e ->
+                    AgentCallOutcome.Failure(spec.id, e.message ?: "PYQ analysis failed.", 0, System.currentTimeMillis() - startMs)
+                }
+            }
+            AgentRegistry.ANALYTICS_AGENT -> {
+                return runCatching {
+                    val attempts = if (!userId.isNullOrBlank()) specialistsRepo?.loadTestAttempts(userId).orEmpty() else emptyList()
+                    val answers = if (!userId.isNullOrBlank()) specialistsRepo?.loadTestAnswers(userId).orEmpty() else emptyList()
+                    val comp = PerformanceAnalyticsAgent.computeReport(attempts, answers, plan.detectedExamTrack, "overall")
+                    if (!userId.isNullOrBlank() && attempts.isNotEmpty()) {
+                        specialistsRepo?.savePerformanceReport(userId, comp.report)
+                    }
+                    AgentCallOutcome.Success(
+                        agentId = spec.id,
+                        summary = "${comp.report.attemptsAnalyzed} attempt(s) analyzed (${comp.report.overallAccuracy}% accuracy)",
+                        body = comp.summaryText,
+                        mcqs = emptyList(),
+                        modelUsed = "analytics_engine",
+                        fallbackUsed = false,
+                        retriesUsed = 0,
+                        durationMs = System.currentTimeMillis() - startMs
+                    )
+                }.getOrElse { e ->
+                    AgentCallOutcome.Failure(spec.id, e.message ?: "Analytics computation failed.", 0, System.currentTimeMillis() - startMs)
+                }
+            }
+            AgentRegistry.KNOWLEDGE_AGENT -> {
+                return try {
+                    val docs = if (!userId.isNullOrBlank()) specialistsRepo?.loadKnowledgeDocuments(userId).orEmpty() else emptyList()
+                    val chunks = if (!userId.isNullOrBlank()) specialistsRepo?.loadKnowledgeChunks(userId).orEmpty() else emptyList()
+                    val ans = knowledgeAgent.answerFromDocuments(query, docs, chunks, responseLang)
+                    if (!userId.isNullOrBlank()) {
+                        specialistsRepo?.logKnowledgeQuery(
+                            userId = userId,
+                            documentId = ans.matchedChunks.firstOrNull()?.documentId.orEmpty(),
+                            query = query,
+                            answer = ans.answer,
+                            citations = ans.citations,
+                            infoAvailable = ans.infoAvailable,
+                            languageCode = responseLang.code
+                        )
+                    }
+                    AgentCallOutcome.Success(
+                        agentId = spec.id,
+                        summary = if (ans.infoAvailable) "Answered from ${ans.citations.size} cited passage(s)" else "No matching PDF passage",
+                        body = ans.answer,
+                        mcqs = emptyList(),
+                        modelUsed = ans.modelUsed,
+                        fallbackUsed = ans.fallbackUsed,
+                        retriesUsed = 0,
+                        durationMs = System.currentTimeMillis() - startMs
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AgentCallOutcome.Failure(spec.id, e.message ?: "Knowledge Base query failed.", 0, System.currentTimeMillis() - startMs)
+                }
+            }
+            AgentRegistry.CURRENT_AFFAIRS_AGENT -> {
+                val ca = currentAffairsAgent
+                    ?: return AgentCallOutcome.NotConnected(spec.id, "Google Search grounding client is not attached.")
+                return try {
+                    val existing = if (!userId.isNullOrBlank()) specialistsRepo?.loadCurrentAffairs(userId).orEmpty() else emptyList()
+                    val cat = if (query.lowercase().contains("gujarat") || query.contains("ગુજરાત")) "gujarat" else "general"
+                    val digest = ca.fetchDailyBriefing(query, cat, plan.detectedExamTrack, responseLang, existing)
+                    if (!userId.isNullOrBlank() && digest.items.isNotEmpty()) {
+                        specialistsRepo?.saveCurrentAffairsItems(
+                            userId = userId,
+                            items = digest.items,
+                            sources = digest.verifiedSources,
+                            fetchDateIso = CurrentAffairsAgent.currentDateIso()
+                        )
+                    }
+                    AgentCallOutcome.Success(
+                        agentId = spec.id,
+                        summary = "${digest.verifiedSources.size} verified web source(s) grounded",
+                        body = digest.summaryText,
+                        mcqs = emptyList(),
+                        modelUsed = digest.modelUsed,
+                        fallbackUsed = digest.fallbackUsed,
+                        retriesUsed = 0,
+                        durationMs = System.currentTimeMillis() - startMs
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AgentCallOutcome.Failure(spec.id, e.message ?: "Current Affairs search failed.", 0, System.currentTimeMillis() - startMs)
+                }
+            }
+            AgentRegistry.MOCK_TEST_AGENT -> {
+                return try {
+                    val targetCount = when {
+                        (plan.requestedCount ?: 0) >= 50 -> 50
+                        else -> 25
+                    }
+                    val existingPyqs = if (!userId.isNullOrBlank()) specialistsRepo?.loadPyqQuestions(userId, plan.detectedExamTrack.id).orEmpty() else emptyList()
+                    // Chat preview creates a real 10-question blueprint fast (full 25/50/100 runner is inside Mock Test module)
+                    val previewTest = mockTestAgent.generateMockTest(
+                        title = "${plan.detectedExamTrack.shortCode} Quick Mock (${query.take(30)})",
+                        examTrack = plan.detectedExamTrack,
+                        requestedCount = 25,
+                        difficulty = "medium",
+                        language = responseLang,
+                        existingPyqs = existingPyqs
+                    )
+                    if (!userId.isNullOrBlank()) {
+                        specialistsRepo?.saveMockTest(userId, previewTest)
+                    }
+                    AgentCallOutcome.Success(
+                        agentId = spec.id,
+                        summary = "${previewTest.questionCount}-Q mock test saved (+${previewTest.positiveMarks}/-${previewTest.negativeMarks})",
+                        body = "Created '${previewTest.title}' (${previewTest.questionCount} questions, ${previewTest.durationMinutes} min, +${previewTest.positiveMarks} / -${previewTest.negativeMarks} marking). Open the Practice → Mock Test module to take it with the live exam timer and automatic scoring (supports 25, 50, or 100 questions; requested: $targetCount).",
+                        mcqs = emptyList(),
+                        modelUsed = OrchestratorAiGateway.PRIMARY_MODEL_ID,
+                        fallbackUsed = false,
+                        retriesUsed = 0,
+                        durationMs = System.currentTimeMillis() - startMs
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AgentCallOutcome.Failure(spec.id, e.message ?: "Mock test generation failed.", 0, System.currentTimeMillis() - startMs)
+                }
+            }
+        }
+
         val isMcqAgent = spec.id == AgentRegistry.MCQ_AGENT
         val schemaType = if (isMcqAgent) StructuredSchemaType.MCQ_BATCH else StructuredSchemaType.AGENT_OUTPUT
         val prompt = buildSpecialistPrompt(spec, query, plan, priorContext, memoryContext, history)

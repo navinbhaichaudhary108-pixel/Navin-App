@@ -746,9 +746,9 @@ fun AgentStatusLegendCard(appLanguage: AppLanguage) {
         ) {
             Text(
                 text = when (appLanguage) {
-                    AppLanguage.GU -> "Phase 2 એજન્ટ સ્થિતિ (10 વિશિષ્ટ એજન્ટો)"
-                    AppLanguage.HI -> "Phase 2 एजेंट स्थिति (10 विशेषज्ञ एजेंट)"
-                    AppLanguage.EN -> "Phase 2 Specialist Status (Honest Capability Matrix)"
+                    AppLanguage.GU -> "Phase 3 એજન્ટ સ્થિતિ (10 વિશિષ્ટ એજન્ટો)"
+                    AppLanguage.HI -> "Phase 3 एजेंट स्थिति (10 विशेषज्ञ एजेंट)"
+                    AppLanguage.EN -> "Phase 3 Specialist Status (10/10 Agents Live)"
                 },
                 style = MaterialTheme.typography.titleSmall
             )
@@ -757,11 +757,19 @@ fun AgentStatusLegendCard(appLanguage: AppLanguage) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )
-            Text(
-                text = "Not Yet Connected (${pending.size}): " + pending.joinToString(", ") { it.name },
-                style = MaterialTheme.typography.bodySmall,
-                color = navinColors.pendingText
-            )
+            if (pending.isNotEmpty()) {
+                Text(
+                    text = "Not Yet Connected (${pending.size}): " + pending.joinToString(", ") { it.name },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = navinColors.pendingText
+                )
+            } else {
+                Text(
+                    text = "All 10 specialist agents are connected to real modules. Data-backed agents (PYQ, Knowledge Base, Analytics) require user uploads or attempts; Current Affairs uses Google Search grounding.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

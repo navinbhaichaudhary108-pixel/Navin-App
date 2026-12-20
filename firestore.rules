@@ -46,6 +46,8 @@ service cloud.firestore {
       ];
     }
 
+    // ---- Phase 2 Orchestrator Collections ----
+
     function isValidSession(data, userId) {
       return data.keys().hasAll([
           'userId', 'title', 'examTrack', 'preferredLanguage', 'status',
@@ -137,14 +139,296 @@ service cloud.firestore {
         && isValidTimestamp(data.createdAt);
     }
 
+    // ---- Phase 3 PYQ Collections ----
+
+    function isValidPyqSource(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'examTrack', 'year', 'documentId', 'sourceRef',
+          'questionCount', 'verifiedSource', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'examTrack', 'year', 'documentId', 'sourceRef',
+          'questionCount', 'verifiedSource', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isValidExamTrack(data.examTrack)
+        && data.year is int && data.year >= 1950 && data.year <= 2035
+        && data.documentId is string && data.documentId.size() <= 128
+        && data.sourceRef is string && data.sourceRef.size() <= 300
+        && data.questionCount is int && data.questionCount >= 0 && data.questionCount <= 500
+        && data.verifiedSource is bool
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPyqQuestion(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'sourceId', 'examTrack', 'year', 'subject', 'topic',
+          'questionText', 'options', 'correctOption', 'explanation',
+          'originType', 'contentHash', 'language', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'sourceId', 'examTrack', 'year', 'subject', 'topic',
+          'questionText', 'options', 'correctOption', 'explanation',
+          'originType', 'contentHash', 'language', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.sourceId is string && data.sourceId.size() >= 1 && data.sourceId.size() <= 128
+        && isValidExamTrack(data.examTrack)
+        && data.year is int && data.year >= 0 && data.year <= 2035
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100
+        && data.topic is string && data.topic.size() <= 120
+        && data.questionText is string && data.questionText.size() >= 5 && data.questionText.size() <= 2000
+        && data.options is list && data.options.size() == 4
+        && data.correctOption in ['A', 'B', 'C', 'D', '']
+        && data.explanation is string && data.explanation.size() <= 2000
+        && data.originType in ['verified_pyq', 'model_question']
+        && data.contentHash is string && data.contentHash.size() >= 8 && data.contentHash.size() <= 128
+        && isValidLang(data.language)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // ---- Phase 3 Current Affairs Collections ----
+
+    function isValidCurrentAffairsSource(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'url', 'domain', 'lastFetchedDate', 'itemCount', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'url', 'domain', 'lastFetchedDate', 'itemCount', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.url is string && data.url.size() >= 8 && data.url.size() <= 600
+        && data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 120
+        && data.lastFetchedDate is string && data.lastFetchedDate.size() <= 40
+        && data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 5000
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCurrentAffairsItem(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'summary', 'category', 'region', 'examTrack',
+          'language', 'publishedDate', 'sourceUrl', 'sourceTitle',
+          'outdated', 'staticGkLinks', 'contentHash', 'verifiedGrounded', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'summary', 'category', 'region', 'examTrack',
+          'language', 'publishedDate', 'sourceUrl', 'sourceTitle',
+          'outdated', 'staticGkLinks', 'contentHash', 'verifiedGrounded', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 240
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 2500
+        && data.category in ['national', 'gujarat', 'international', 'schemes', 'science_tech', 'environment', 'economy', 'general']
+        && data.region is string && data.region.size() <= 80
+        && isValidExamTrack(data.examTrack)
+        && isValidLang(data.language)
+        && data.publishedDate is string && data.publishedDate.size() <= 40
+        && data.sourceUrl is string && data.sourceUrl.size() <= 600
+        && data.sourceTitle is string && data.sourceTitle.size() <= 180
+        && data.outdated is bool
+        && data.staticGkLinks is list && data.staticGkLinks.size() <= 10
+        && data.contentHash is string && data.contentHash.size() >= 8 && data.contentHash.size() <= 128
+        && data.verifiedGrounded is bool
+        && isValidTimestamp(data.createdAt);
+    }
+
+    // ---- Phase 3 Mock Test Collections ----
+
+    function isValidMockTest(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'examTrack', 'questionCount', 'difficulty',
+          'durationMinutes', 'positiveMarks', 'negativeMarks',
+          'language', 'questions', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'examTrack', 'questionCount', 'difficulty',
+          'durationMinutes', 'positiveMarks', 'negativeMarks',
+          'language', 'questions', 'status', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isValidExamTrack(data.examTrack)
+        && data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 100
+        && data.difficulty in ['easy', 'medium', 'hard', 'mixed']
+        && data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 300
+        && data.positiveMarks is number && data.positiveMarks > 0 && data.positiveMarks <= 10
+        && data.negativeMarks is number && data.negativeMarks >= 0 && data.negativeMarks <= 5
+        && isValidLang(data.language)
+        && data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 100
+        && data.status in ['ready', 'archived']
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTestAttempt(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'testId', 'testTitle', 'examTrack', 'status',
+          'totalQuestions', 'answeredCount', 'correctCount', 'wrongCount', 'skippedCount',
+          'rawScore', 'maxScore', 'accuracyPercent', 'totalTimeSeconds',
+          'startedAtMs', 'completedAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'testId', 'testTitle', 'examTrack', 'status',
+          'totalQuestions', 'answeredCount', 'correctCount', 'wrongCount', 'skippedCount',
+          'rawScore', 'maxScore', 'accuracyPercent', 'totalTimeSeconds',
+          'startedAtMs', 'completedAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.testId is string && data.testId.size() >= 1 && data.testId.size() <= 128
+        && data.testTitle is string && data.testTitle.size() >= 1 && data.testTitle.size() <= 160
+        && isValidExamTrack(data.examTrack)
+        && data.status in ['in_progress', 'submitted']
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100
+        && data.answeredCount is int && data.answeredCount >= 0 && data.answeredCount <= 100
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 100
+        && data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= 100
+        && data.skippedCount is int && data.skippedCount >= 0 && data.skippedCount <= 100
+        && data.rawScore is number && data.rawScore >= -500 && data.rawScore <= 1000
+        && data.maxScore is number && data.maxScore > 0 && data.maxScore <= 1000
+        && data.accuracyPercent is number && data.accuracyPercent >= 0 && data.accuracyPercent <= 100
+        && data.totalTimeSeconds is int && data.totalTimeSeconds >= 0 && data.totalTimeSeconds <= 36000
+        && data.startedAtMs is int && data.startedAtMs >= 0
+        && data.completedAtMs is int && data.completedAtMs >= 0
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTestAnswer(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'attemptId', 'testId', 'questionIndex', 'subject', 'topic',
+          'selectedOption', 'correctOption', 'resultStatus',
+          'timeSpentSeconds', 'markedForReview', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'attemptId', 'testId', 'questionIndex', 'subject', 'topic',
+          'selectedOption', 'correctOption', 'resultStatus',
+          'timeSpentSeconds', 'markedForReview', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.attemptId is string && data.attemptId.size() >= 1 && data.attemptId.size() <= 128
+        && data.testId is string && data.testId.size() >= 1 && data.testId.size() <= 128
+        && data.questionIndex is int && data.questionIndex >= 0 && data.questionIndex < 100
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100
+        && data.topic is string && data.topic.size() <= 120
+        && data.selectedOption in ['A', 'B', 'C', 'D', '']
+        && data.correctOption in ['A', 'B', 'C', 'D']
+        && data.resultStatus in ['correct', 'wrong', 'skipped']
+        && data.timeSpentSeconds is int && data.timeSpentSeconds >= 0 && data.timeSpentSeconds <= 7200
+        && data.markedForReview is bool
+        && isValidTimestamp(data.createdAt);
+    }
+
+    // ---- Phase 3 Analytics Collection ----
+
+    function isValidPerformanceReport(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'periodType', 'examTrack', 'attemptsAnalyzed',
+          'overallAccuracy', 'avgSecondsPerQuestion',
+          'weakTopics', 'strongTopics', 'recommendedRevision',
+          'subjectBreakdown', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'periodType', 'examTrack', 'attemptsAnalyzed',
+          'overallAccuracy', 'avgSecondsPerQuestion',
+          'weakTopics', 'strongTopics', 'recommendedRevision',
+          'subjectBreakdown', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.periodType in ['overall', 'weekly', 'monthly']
+        && isValidExamTrack(data.examTrack)
+        && data.attemptsAnalyzed is int && data.attemptsAnalyzed >= 0 && data.attemptsAnalyzed <= 5000
+        && data.overallAccuracy is number && data.overallAccuracy >= 0 && data.overallAccuracy <= 100
+        && data.avgSecondsPerQuestion is number && data.avgSecondsPerQuestion >= 0 && data.avgSecondsPerQuestion <= 3600
+        && data.weakTopics is list && data.weakTopics.size() <= 20
+        && data.strongTopics is list && data.strongTopics.size() <= 20
+        && data.recommendedRevision is list && data.recommendedRevision.size() <= 20
+        && data.subjectBreakdown is list && data.subjectBreakdown.size() <= 20
+        && isValidTimestamp(data.createdAt);
+    }
+
+    // ---- Phase 3 Knowledge Base Collections ----
+
+    function isValidKnowledgeDoc(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'fileName', 'subject', 'topic',
+          'pageCount', 'chunkCount', 'fileSizeBytes', 'language',
+          'processingStatus', 'errorMessage', 'contentHash',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'fileName', 'subject', 'topic',
+          'pageCount', 'chunkCount', 'fileSizeBytes', 'language',
+          'processingStatus', 'errorMessage', 'contentHash',
+          'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100
+        && data.topic is string && data.topic.size() <= 120
+        && data.pageCount is int && data.pageCount >= 0 && data.pageCount <= 2000
+        && data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 5000
+        && data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 104857600
+        && isValidLang(data.language)
+        && data.processingStatus in ['pending', 'processing', 'processed', 'failed', 'no_text_ocr_required']
+        && data.errorMessage is string && data.errorMessage.size() <= 500
+        && data.contentHash is string && data.contentHash.size() >= 8 && data.contentHash.size() <= 128
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidKnowledgeChunk(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'documentId', 'subject', 'topic',
+          'pageNumber', 'chunkIndex', 'text', 'language',
+          'tokenEstimate', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'documentId', 'subject', 'topic',
+          'pageNumber', 'chunkIndex', 'text', 'language',
+          'tokenEstimate', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.documentId is string && data.documentId.size() >= 1 && data.documentId.size() <= 128
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100
+        && data.topic is string && data.topic.size() <= 120
+        && data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 2000
+        && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 5000
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 6000
+        && isValidLang(data.language)
+        && data.tokenEstimate is int && data.tokenEstimate >= 0 && data.tokenEstimate <= 4000
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidKnowledgeQuery(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'documentId', 'query', 'answer', 'citations',
+          'infoAvailable', 'language', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'documentId', 'query', 'answer', 'citations',
+          'infoAvailable', 'language', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.documentId is string && data.documentId.size() <= 128
+        && data.query is string && data.query.size() >= 1 && data.query.size() <= 1000
+        && data.answer is string && data.answer.size() >= 1 && data.answer.size() <= 6000
+        && data.citations is list && data.citations.size() <= 15
+        && data.infoAvailable is bool
+        && isValidLang(data.language)
+        && isValidTimestamp(data.createdAt);
+    }
+
+    // ---- Per-User Isolated Matches ----
+
     match /users/{userId} {
       allow read, write: if false;
 
       match /agent_sessions/{sessionId} {
         allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId)
-          && isValidId(sessionId)
-          && isValidSession(request.resource.data, userId);
+        allow create: if isOwner(userId) && isValidId(sessionId) && isValidSession(request.resource.data, userId);
         allow update: if isOwner(userId)
           && isValidId(sessionId)
           && isValidSession(request.resource.data, userId)
@@ -159,9 +443,7 @@ service cloud.firestore {
 
       match /agent_tasks/{taskId} {
         allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId)
-          && isValidId(taskId)
-          && isValidTask(request.resource.data, userId);
+        allow create: if isOwner(userId) && isValidId(taskId) && isValidTask(request.resource.data, userId);
         allow update: if isOwner(userId)
           && isValidId(taskId)
           && !(resource.data.status in ['completed', 'failed', 'not_connected'])
@@ -178,9 +460,7 @@ service cloud.firestore {
 
       match /student_memory/{memoryId} {
         allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId)
-          && isValidId(memoryId)
-          && isValidMemory(request.resource.data, userId);
+        allow create: if isOwner(userId) && isValidId(memoryId) && isValidMemory(request.resource.data, userId);
         allow update: if isOwner(userId)
           && isValidId(memoryId)
           && isValidMemory(request.resource.data, userId)
@@ -196,11 +476,144 @@ service cloud.firestore {
 
       match /agent_execution_logs/{logId} {
         allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId)
-          && isValidId(logId)
-          && isValidExecutionLog(request.resource.data, userId);
+        allow create: if isOwner(userId) && isValidId(logId) && isValidExecutionLog(request.resource.data, userId);
         allow update: if false;
         allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /pyq_sources/{sourceId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(sourceId) && isValidPyqSource(request.resource.data, userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(sourceId);
+      }
+
+      match /pyq_questions/{questionId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(questionId) && isValidPyqQuestion(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidId(questionId)
+          && isValidPyqQuestion(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.sourceId == resource.data.sourceId
+          && request.resource.data.originType == resource.data.originType
+          && request.resource.data.contentHash == resource.data.contentHash
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'subject', 'topic', 'explanation', 'correctOption', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(questionId);
+      }
+
+      match /current_affairs_sources/{sourceId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(sourceId) && isValidCurrentAffairsSource(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidId(sourceId)
+          && isValidCurrentAffairsSource(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.url == resource.data.url
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'lastFetchedDate', 'itemCount'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(sourceId);
+      }
+
+      match /current_affairs/{itemId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(itemId) && isValidCurrentAffairsItem(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidId(itemId)
+          && isValidCurrentAffairsItem(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.contentHash == resource.data.contentHash
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'outdated', 'staticGkLinks'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /mock_tests/{testId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(testId) && isValidMockTest(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidId(testId)
+          && isValidMockTest(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+        allow delete: if isOwner(userId) && isValidId(testId);
+      }
+
+      match /test_attempts/{attemptId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(attemptId) && isValidTestAttempt(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidId(attemptId)
+          && resource.data.status != 'submitted'
+          && isValidTestAttempt(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.testId == resource.data.testId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'answeredCount', 'correctCount', 'wrongCount', 'skippedCount',
+            'rawScore', 'accuracyPercent', 'totalTimeSeconds', 'completedAtMs', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(attemptId);
+      }
+
+      match /test_answers/{answerId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(answerId) && isValidTestAnswer(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidId(answerId)
+          && isValidTestAnswer(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.attemptId == resource.data.attemptId
+          && request.resource.data.questionIndex == resource.data.questionIndex
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'selectedOption', 'resultStatus', 'timeSpentSeconds', 'markedForReview'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(answerId);
+      }
+
+      match /performance_reports/{reportId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(reportId) && isValidPerformanceReport(request.resource.data, userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(reportId);
+      }
+
+      match /knowledge_documents/{documentId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(documentId) && isValidKnowledgeDoc(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidId(documentId)
+          && isValidKnowledgeDoc(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.contentHash == resource.data.contentHash
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'pageCount', 'chunkCount', 'processingStatus', 'errorMessage', 'subject', 'topic', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(documentId);
+      }
+
+      match /knowledge_chunks/{chunkId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(chunkId) && isValidKnowledgeChunk(request.resource.data, userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(chunkId);
+      }
+
+      match /knowledge_queries/{queryId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(queryId) && isValidKnowledgeQuery(request.resource.data, userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(queryId);
       }
     }
   }

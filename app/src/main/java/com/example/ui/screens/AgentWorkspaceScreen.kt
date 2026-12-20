@@ -237,9 +237,9 @@ fun AgentWorkspaceScreen(
                                     }
                                     val registrySpec = AgentRegistry.getByAppAgentId(agentId)
                                     val statusLabel = when {
-                                        agentId.isOrchestrator -> "LIVE • PHASE 2"
+                                        agentId.isOrchestrator -> "LIVE • PHASE 3"
                                         registrySpec?.operationalStatus?.isOperationalInPhase2 == true -> "OPERATIONAL"
-                                        else -> "PENDING PHASE 3"
+                                        else -> "NOT CONNECTED"
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(50),

@@ -68,6 +68,7 @@ import com.example.core.model.AgentId
 import com.example.core.model.AppTab
 import com.example.core.model.DashboardModuleId
 import com.example.core.orchestrator.OrchestratorViewModel
+import com.example.core.specialists.SpecialistsViewModel
 import com.example.core.viewmodel.NavinViewModel
 import com.example.ui.components.LanguagePickerSheet
 import com.example.ui.components.NotificationsSheet
@@ -105,8 +106,12 @@ fun NavinApp(viewModel: NavinViewModel) {
     val orchestratorViewModel: OrchestratorViewModel = viewModel(
         factory = OrchestratorViewModel.Factory(context)
     )
+    val specialistsViewModel: SpecialistsViewModel = viewModel(
+        factory = SpecialistsViewModel.Factory(context)
+    )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val orchState by orchestratorViewModel.uiState.collectAsStateWithLifecycle()
+    val specState by specialistsViewModel.uiState.collectAsStateWithLifecycle()
     val copy = appCopyFor(state.language)
     val navinColors = NavinTheme.colors
     val navController = rememberNavController()
@@ -117,6 +122,10 @@ fun NavinApp(viewModel: NavinViewModel) {
 
     LaunchedEffect(Unit) {
         orchestratorViewModel.trySilentSignIn(context)
+    }
+
+    LaunchedEffect(orchState.user?.uid, state.examTrack) {
+        specialistsViewModel.syncUser(orchState.user?.uid, state.examTrack, state.language)
     }
 
     fun handleAuthResult(result: AuthResult) {
@@ -375,9 +384,14 @@ fun NavinApp(viewModel: NavinViewModel) {
                                 ModuleDetailScreen(
                                     moduleId = moduleId,
                                     state = state,
+                                    orchState = orchState,
+                                    specState = specState,
+                                    specViewModel = specialistsViewModel,
+                                    onAuthResult = ::handleAuthResult,
                                     onBack = { navController.popBackStack() },
                                     onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) },
-                                    onOpenAgent = ::openAgent
+                                    onOpenAgent = ::openAgent,
+                                    onOpenModule = ::openModule
                                 )
                             }
                             composable(

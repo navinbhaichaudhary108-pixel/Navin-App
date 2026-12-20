@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.core.firebase.GoogleAuthHelper
 import com.example.core.localization.AppLanguage
 import com.example.core.model.ExamTrack
+import com.example.core.specialists.GeminiSearchClient
+import com.example.core.specialists.SpecialistsRepository
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -47,9 +49,12 @@ data class OrchestratorUiState(
 class OrchestratorViewModel(
     private val appContext: Context,
     private val repository: OrchestratorRepository = OrchestratorRepository(appContext),
+    private val specialistsRepository: SpecialistsRepository = SpecialistsRepository(appContext),
     private val engine: OrchestratorEngine = OrchestratorEngine(
         aiGateway = GeminiOrchestratorClient(),
-        persistence = repository
+        persistence = repository,
+        specialistsRepo = specialistsRepository,
+        searchGateway = GeminiSearchClient()
     )
 ) : ViewModel() {
 

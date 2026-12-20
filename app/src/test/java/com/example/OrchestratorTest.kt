@@ -279,7 +279,7 @@ class OrchestratorTest {
     }
 
     @Test
-    fun engine_pdfAgentHonestlyReportsNotConnectedWithoutFaking() = runTest {
+    fun engine_pdfAgentHonestlyReportsNoProcessedDocumentsWithoutFaking() = runTest {
         var aiCalled = false
         val gateway = ScriptedAiGateway { _, _, _ ->
             aiCalled = true
@@ -296,8 +296,9 @@ class OrchestratorTest {
         )
 
         assertFalse("AI must not fabricate a summary for unattached PDF", aiCalled)
-        assertEquals("partial", result.status)
-        assertEquals(TaskExecutionStatus.NOT_CONNECTED, result.taskSnapshots.first().status)
+        assertEquals("success", result.status)
+        assertEquals(TaskExecutionStatus.COMPLETED, result.taskSnapshots.first().status)
+        assertTrue(result.finalResponse.contains("No processed PDF", ignoreCase = true))
     }
 
     @Test

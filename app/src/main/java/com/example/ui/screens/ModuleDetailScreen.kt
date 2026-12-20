@@ -42,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import com.example.core.firebase.AuthResult
 import com.example.core.localization.agentCopyFor
 import com.example.core.localization.appCopyFor
 import com.example.core.localization.examTrackDisplayName
@@ -49,14 +51,25 @@ import com.example.core.localization.moduleCopyFor
 import com.example.core.model.AgentId
 import com.example.core.model.DashboardModuleId
 import com.example.core.model.NavinUiState
+import com.example.core.orchestrator.OrchestratorUiState
+import com.example.core.specialists.KnowledgeDocumentDoc
+import com.example.core.specialists.MockTestDoc
+import com.example.core.specialists.SpecialistsUiState
+import com.example.core.specialists.SpecialistsViewModel
 import com.example.ui.components.AnalyticsCanvasPreview
+import com.example.ui.components.AnalyticsLivePanel
+import com.example.ui.components.CurrentAffairsLivePanel
+import com.example.ui.components.KnowledgeBaseLivePanel
 import com.example.ui.components.McqLayoutPreview
 import com.example.ui.components.MockTestLayoutPreview
+import com.example.ui.components.MockTestLivePanel
 import com.example.ui.components.NavinDetailTopBar
 import com.example.ui.components.NavinEmptyState
 import com.example.ui.components.PdfLibraryPreview
 import com.example.ui.components.Phase1HonestyBanner
 import com.example.ui.components.PrintableNotesPreview
+import com.example.ui.components.PyqLivePanel
+import com.example.ui.components.SpecialistAuthGateCard
 import com.example.ui.components.StudyPlannerPreview
 import com.example.ui.components.agentIcon
 import com.example.ui.components.moduleIcon
@@ -66,10 +79,16 @@ import com.example.ui.theme.NavinTheme
 fun ModuleDetailScreen(
     moduleId: DashboardModuleId,
     state: NavinUiState,
+    orchState: OrchestratorUiState,
+    specState: SpecialistsUiState,
+    specViewModel: SpecialistsViewModel,
+    onAuthResult: (AuthResult) -> Unit,
     onBack: () -> Unit,
     onOpenLanguageSheet: () -> Unit,
-    onOpenAgent: (AgentId) -> Unit
+    onOpenAgent: (AgentId) -> Unit,
+    onOpenModule: (DashboardModuleId) -> Unit
 ) {
+    val context = LocalContext.current
     val copy = appCopyFor(state.language)
     val moduleCopy = moduleCopyFor(moduleId, state.language)
     val navinColors = NavinTheme.colors
@@ -168,26 +187,117 @@ fun ModuleDetailScreen(
                     }
                 }
 
-                // Module-specific interactive Phase 1 frontend UI
+                // Module-specific interactive UI (Phase 3 live panels when signed in)
                 item {
-                    when (moduleId) {
-                        DashboardModuleId.MCQ_PRACTICE, DashboardModuleId.PYQ -> McqLayoutPreview(copy = copy)
-                        DashboardModuleId.MOCK_TEST -> MockTestLayoutPreview(copy = copy)
-                        DashboardModuleId.PERFORMANCE_ANALYTICS -> AnalyticsCanvasPreview(copy = copy)
-                        DashboardModuleId.STUDY_PLANNER -> StudyPlannerPreview(copy = copy)
-                        DashboardModuleId.PDF_KNOWLEDGE_BASE -> PdfLibraryPreview(copy = copy)
-                        DashboardModuleId.STUDY_NOTES -> PrintableNotesPreview(copy = copy)
-                        else -> {
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, navinColors.cardBorder)
-                            ) {
-                                NavinEmptyState(
-                                    icon = moduleIcon(moduleId),
-                                    title = "${moduleCopy.filterTabs.getOrNull(selectedTab).orEmpty()} • ${copy.missingValue}",
-                                    body = copy.emptyWorkspaceBody
-                                )
+                    val isPhase3Module = moduleId in setOf(
+                        DashboardModuleId.PDF_KNOWLEDGE_BASE,
+                        DashboardModuleId.PYQ,
+                        DashboardModuleId.CURRENT_AFFAIRS,
+                        DashboardModuleId.MOCK_TEST,
+                        DashboardModuleId.PERFORMANCE_ANALYTICS
+                    )
+                    if (isPhase3Module && orchState.user == null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SpecialistAuthGateCard(
+                                moduleTitle = moduleCopy.title,
+                                isAuthLoading = orchState.isAuthLoading,
+                                authError = orchState.authError,
+                                onAuthResult = onAuthResult
+                            )
+                            when (moduleId) {
+                                DashboardModuleId.PYQ -> McqLayoutPreview(copy = copy)
+                                DashboardModuleId.MOCK_TEST -> MockTestLayoutPreview(copy = copy)
+                                DashboardModuleId.PERFORMANCE_ANALYTICS -> AnalyticsCanvasPreview(copy = copy)
+                                DashboardModuleId.PDF_KNOWLEDGE_BASE -> PdfLibraryPreview(copy = copy)
+                                else -> Unit
+                            }
+                        }
+                    } else {
+                        when (moduleId) {
+                            DashboardModuleId.PDF_KNOWLEDGE_BASE -> KnowledgeBaseLivePanel(
+                                state = specState,
+                                examTrack = state.examTrack,
+                                language = state.language,
+                                onUploadPdf = { uri, subj, top ->
+                                    specViewModel.uploadAndProcessPdf(context, uri, subj, top, state.language)
+                                },
+                                onQueryDraftChange = specViewModel::updateKbQueryDraft,
+                                onAsk = { specViewModel.askKnowledgeBase(state.language) },
+                                onExtractPyqs = { doc: KnowledgeDocumentDoc, yr: Int ->
+                                    specViewModel.extractPyqsFromDocument(doc, state.examTrack, yr, state.language)
+                                },
+                                onRefresh = {
+                                    orchState.user?.uid?.let { uid ->
+                                        specViewModel.refreshAll(uid, state.examTrack, state.language)
+                                    }
+                                },
+                                onClearBanners = specViewModel::clearBanners
+                            )
+                            DashboardModuleId.PYQ -> PyqLivePanel(
+                                state = specState,
+                                onSelectExamFilter = specViewModel::setPyqExamFilter,
+                                onOpenKnowledgeBase = { onOpenModule(DashboardModuleId.PDF_KNOWLEDGE_BASE) },
+                                onRefresh = {
+                                    orchState.user?.uid?.let { uid ->
+                                        specViewModel.refreshAll(uid, state.examTrack, state.language)
+                                    }
+                                },
+                                onClearBanners = specViewModel::clearBanners
+                            )
+                            DashboardModuleId.CURRENT_AFFAIRS -> CurrentAffairsLivePanel(
+                                state = specState,
+                                examTrack = state.examTrack,
+                                language = state.language,
+                                onSelectCategory = specViewModel::setCurrentAffairsCategory,
+                                onFetchBriefing = { q ->
+                                    specViewModel.fetchCurrentAffairs(q, state.examTrack, state.language)
+                                },
+                                onGenerateMcqs = {
+                                    specViewModel.generateCurrentAffairsMcqs(state.examTrack, state.language)
+                                },
+                                onClearBanners = specViewModel::clearBanners
+                            )
+                            DashboardModuleId.MOCK_TEST -> MockTestLivePanel(
+                                state = specState,
+                                examTrack = state.examTrack,
+                                onGenerateAndStart = { cnt, diff ->
+                                    specViewModel.generateAndStartMockTest(state.examTrack, cnt, diff, state.language)
+                                },
+                                onStartSaved = { t: MockTestDoc -> specViewModel.startMockTest(t) },
+                                onSelectAnswer = specViewModel::selectMockAnswer,
+                                onToggleMark = specViewModel::toggleMarkForReview,
+                                onGoToQuestion = specViewModel::goToMockQuestion,
+                                onSubmit = { specViewModel.submitActiveMockTest(state.examTrack) },
+                                onExitRunner = specViewModel::exitActiveMockTest,
+                                onClearReview = specViewModel::clearMockReview,
+                                onClearBanners = specViewModel::clearBanners
+                            )
+                            DashboardModuleId.PERFORMANCE_ANALYTICS -> AnalyticsLivePanel(
+                                state = specState,
+                                onSelectPeriod = { p -> specViewModel.setAnalyticsPeriod(p, state.examTrack) },
+                                onSaveReport = { specViewModel.saveCurrentAnalyticsReport(state.examTrack) },
+                                onRefresh = {
+                                    orchState.user?.uid?.let { uid ->
+                                        specViewModel.refreshAll(uid, state.examTrack, state.language)
+                                    }
+                                },
+                                onClearBanners = specViewModel::clearBanners
+                            )
+                            DashboardModuleId.MCQ_PRACTICE -> McqLayoutPreview(copy = copy)
+                            DashboardModuleId.STUDY_PLANNER -> StudyPlannerPreview(copy = copy)
+                            DashboardModuleId.STUDY_NOTES -> PrintableNotesPreview(copy = copy)
+                            else -> {
+                                Card(
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    border = BorderStroke(1.dp, navinColors.cardBorder)
+                                ) {
+                                    NavinEmptyState(
+                                        icon = moduleIcon(moduleId),
+                                        title = "${moduleCopy.filterTabs.getOrNull(selectedTab).orEmpty()} • ${copy.missingValue}",
+                                        body = copy.emptyWorkspaceBody
+                                    )
+                                }
                             }
                         }
                     }
