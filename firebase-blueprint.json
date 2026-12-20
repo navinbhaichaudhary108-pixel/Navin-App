@@ -1,0 +1,103 @@
+{
+  "databaseId": "ai-studio-android-navinapp-d4c0d175-ed2f-4dc8-9ea5-628d20027f86",
+  "authRequired": true,
+  "collections": [
+    {
+      "path": "/users/{userId}/agent_sessions/{sessionId}",
+      "description": "Per-user Chief Orchestrator conversation sessions with bounded message history",
+      "ownerField": "userId",
+      "fields": {
+        "userId": "string (immutable, matches path userId)",
+        "title": "string (1..120 chars)",
+        "examTrack": "enum [gpsc_1_2, dyso, sti, psi, cce, gsssb, forest_guard, talati, clerk, upsc_cse]",
+        "preferredLanguage": "enum [gu, hi, en, auto]",
+        "status": "enum [active, archived]",
+        "messageCount": "int (0..2000)",
+        "lastMessagePreview": "string (0..400 chars)",
+        "messages": "list (0..50 serialized turn entries)",
+        "createdAt": "timestamp (serverTimestamp, immutable)",
+        "updatedAt": "timestamp (serverTimestamp)"
+      },
+      "operations": {
+        "read": "owner only",
+        "create": "owner only, validated schema",
+        "update": "owner only, action-based keys, immutable userId/createdAt",
+        "delete": "owner only"
+      }
+    },
+    {
+      "path": "/users/{userId}/agent_tasks/{taskId}",
+      "description": "Specialist agent task plans created by the Chief Orchestrator",
+      "ownerField": "userId",
+      "fields": {
+        "userId": "string (immutable, matches path userId)",
+        "sessionId": "string (1..128 chars)",
+        "agentId": "enum [research_agent, syllabus_agent, pyq_agent, mcq_agent, current_affairs_agent, tutor_agent, mock_test_agent, analytics_agent, knowledge_agent, study_planner_agent]",
+        "status": "enum [queued, running, completed, failed, not_connected]",
+        "executionMode": "enum [sequential, parallel]",
+        "intent": "string (1..100 chars)",
+        "inputSummary": "string (0..500 chars)",
+        "outputSummary": "string (0..4000 chars)",
+        "errorMessage": "string (0..500 chars)",
+        "retryCount": "int (0..5)",
+        "durationMs": "int (0..600000)",
+        "createdAt": "timestamp (serverTimestamp, immutable)",
+        "updatedAt": "timestamp (serverTimestamp)"
+      },
+      "operations": {
+        "read": "owner only",
+        "create": "owner only, validated schema",
+        "update": "owner only, terminal status lock on completed/failed/not_connected",
+        "delete": "owner only"
+      }
+    },
+    {
+      "path": "/users/{userId}/student_memory/{memoryId}",
+      "description": "Persistent per-user study memory entries (topics, preferences, goals)",
+      "ownerField": "userId",
+      "fields": {
+        "userId": "string (immutable, matches path userId)",
+        "memoryType": "enum [goal, weak_topic, strong_topic, preference, recent_topic, note]",
+        "key": "string (1..80 chars)",
+        "value": "string (1..1000 chars)",
+        "examTrack": "enum [gpsc_1_2, dyso, sti, psi, cce, gsssb, forest_guard, talati, clerk, upsc_cse]",
+        "language": "enum [gu, hi, en]",
+        "createdAt": "timestamp (serverTimestamp, immutable)",
+        "updatedAt": "timestamp (serverTimestamp)"
+      },
+      "operations": {
+        "read": "owner only",
+        "create": "owner only, validated schema",
+        "update": "owner only, value/examTrack/language/updatedAt only",
+        "delete": "owner only"
+      }
+    },
+    {
+      "path": "/users/{userId}/agent_execution_logs/{logId}",
+      "description": "Append-only per-user Chief Orchestrator execution logs",
+      "ownerField": "userId",
+      "fields": {
+        "userId": "string (immutable, matches path userId)",
+        "sessionId": "string (1..128 chars)",
+        "intent": "string (1..100 chars)",
+        "selectedAgents": "list (0..10 specialist IDs)",
+        "detectedLanguage": "enum [gu, hi, en]",
+        "responseLanguage": "enum [gu, hi, en]",
+        "modelUsed": "string (1..80 chars)",
+        "fallbackUsed": "bool",
+        "verificationPassed": "bool",
+        "verificationWarnings": "list (0..10 strings)",
+        "totalDurationMs": "int (0..600000)",
+        "status": "enum [success, partial, failed, needs_clarification]",
+        "errorSummary": "string (0..500 chars)",
+        "createdAt": "timestamp (serverTimestamp, immutable)"
+      },
+      "operations": {
+        "read": "owner only",
+        "create": "owner only, validated schema",
+        "update": "denied (append-only audit log)",
+        "delete": "owner only"
+      }
+    }
+  ]
+}

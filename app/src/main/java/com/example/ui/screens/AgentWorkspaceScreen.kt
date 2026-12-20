@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.core.firebase.AuthResult
 import com.example.core.localization.agentCategoryLabel
 import com.example.core.localization.agentCopyFor
 import com.example.core.localization.appCopyFor
@@ -64,7 +65,12 @@ import com.example.core.model.AgentDraft
 import com.example.core.model.AgentId
 import com.example.core.model.DashboardModuleId
 import com.example.core.model.NavinUiState
+import com.example.core.orchestrator.AgentRegistry
+import com.example.core.orchestrator.AgentSessionDoc
+import com.example.core.orchestrator.LanguagePreference
+import com.example.core.orchestrator.OrchestratorUiState
 import com.example.ui.components.NavinDetailTopBar
+import com.example.ui.components.OrchestratorAssistantPanel
 import com.example.ui.components.Phase1HonestyBanner
 import com.example.ui.components.agentIcon
 import com.example.ui.components.moduleIcon
@@ -74,6 +80,20 @@ import com.example.ui.theme.NavinTheme
 fun AgentWorkspaceScreen(
     agentId: AgentId,
     state: NavinUiState,
+    orchState: OrchestratorUiState,
+    onAuthResult: (AuthResult) -> Unit,
+    onSignOut: () -> Unit,
+    onLanguagePrefChange: (LanguagePreference) -> Unit,
+    onOrchDraftChange: (String) -> Unit,
+    onOrchSend: () -> Unit,
+    onOrchNewSession: () -> Unit,
+    onOrchOpenHistory: () -> Unit,
+    onOrchDismissHistory: () -> Unit,
+    onOrchSelectSession: (AgentSessionDoc) -> Unit,
+    onOrchDeleteSession: (String) -> Unit,
+    onOrchVoiceStatus: (Boolean, String?) -> Unit,
+    onOrchVoiceTranscript: (String) -> Unit,
+    onOrchClearError: () -> Unit,
     onBack: () -> Unit,
     onOpenLanguageSheet: () -> Unit,
     onOpenLinkedModule: (DashboardModuleId) -> Unit,
@@ -215,79 +235,55 @@ fun AgentWorkspaceScreen(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
+                                    val registrySpec = AgentRegistry.getByAppAgentId(agentId)
+                                    val statusLabel = when {
+                                        agentId.isOrchestrator -> "LIVE • PHASE 2"
+                                        registrySpec?.operationalStatus?.isOperationalInPhase2 == true -> "OPERATIONAL"
+                                        else -> "PENDING PHASE 3"
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (agentId.isOrchestrator || registrySpec?.operationalStatus?.isOperationalInPhase2 == true) {
+                                            navinColors.goldAccent.copy(alpha = 0.28f)
+                                        } else {
+                                            navinColors.onNavyBanner.copy(alpha = 0.16f)
+                                        }
+                                    ) {
+                                        Text(
+                                            text = statusLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = navinColors.onNavyBanner,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // Orchestrator Chat Draft Queue UI
+                // Live Chief Orchestrator AI Assistant Panel (Phase 2)
                 if (agentId.isOrchestrator) {
                     item {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, navinColors.cardBorder)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(
-                                    text = copy.orchestratorSpotlightTitle,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (draft.submittedQueries.isEmpty()) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = copy.chatEmptyHint,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(12.dp)
-                                        )
-                                    }
-                                } else {
-                                    draft.submittedQueries.forEach { query ->
-                                        // User draft bubble
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.End
-                                        ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = navinColors.navyBanner
-                                            ) {
-                                                Text(
-                                                    text = query,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = navinColors.onNavyBanner,
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                                )
-                                            }
-                                        }
-                                        // Honest Phase 1 system response (NO fake AI!)
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = navinColors.pendingBg,
-                                            border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.5f)),
-                                            modifier = Modifier.fillMaxWidth(0.92f)
-                                        ) {
-                                            Text(
-                                                text = copy.apiNotConnectedBadge,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = navinColors.pendingText,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        OrchestratorAssistantPanel(
+                            orchState = orchState,
+                            appLanguage = state.language,
+                            examTrack = state.examTrack,
+                            selectedModel = state.selectedModel,
+                            onAuthResult = onAuthResult,
+                            onSignOut = onSignOut,
+                            onLanguagePrefChange = onLanguagePrefChange,
+                            onDraftChange = onOrchDraftChange,
+                            onSend = onOrchSend,
+                            onNewSession = onOrchNewSession,
+                            onOpenHistory = onOrchOpenHistory,
+                            onDismissHistory = onOrchDismissHistory,
+                            onSelectSession = onOrchSelectSession,
+                            onDeleteSession = onOrchDeleteSession,
+                            onVoiceStatus = onOrchVoiceStatus,
+                            onVoiceTranscript = onOrchVoiceTranscript,
+                            onClearError = onOrchClearError
+                        )
                     }
 
                     // Orchestrator quick routing grid
@@ -349,8 +345,8 @@ fun AgentWorkspaceScreen(
                     }
                 }
 
-                // Structured Request Composer
-                item {
+                // Structured Request Composer (shown for specialist agent workspaces)
+                if (!agentId.isOrchestrator) item {
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

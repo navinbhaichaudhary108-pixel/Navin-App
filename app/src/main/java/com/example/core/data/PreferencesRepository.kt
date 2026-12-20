@@ -25,7 +25,7 @@ data class StoredPreferences(
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     val fontScale: FontScaleOption = FontScaleOption.STANDARD,
     val examTrack: ExamTrack = ExamTrack.GPSC_1_2,
-    val selectedModel: GeminiModelOption = GeminiModelOption.FLASH_25,
+    val selectedModel: GeminiModelOption = GeminiModelOption.HYDROGEN_4,
     val offlineCacheEnabled: Boolean = true,
     val completedNanoTopics: Set<String> = emptySet()
 )

@@ -44,13 +44,13 @@ enum class ExamTrack(val id: String, val shortCode: String) {
 }
 
 enum class GeminiModelOption(val id: String, val label: String) {
-    FLASH_25("gemini-2.5-flash", "Gemini 2.5 Flash"),
-    PRO_25("gemini-2.5-pro", "Gemini 2.5 Pro"),
-    FLASH_20("gemini-2.0-flash", "Gemini 2.0 Flash");
+    HYDROGEN_4("gemini-4-hydrogen", "Gemini 4 Hydrogen"),
+    FLASH_38("gemini-3.8-flash", "Gemini 3.8 Flash"),
+    FLASH_LITE_35("gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite");
 
     companion object {
         fun fromId(id: String?): GeminiModelOption =
-            entries.firstOrNull { it.id == id } ?: FLASH_25
+            entries.firstOrNull { it.id == id } ?: HYDROGEN_4
     }
 }
 
@@ -142,7 +142,7 @@ data class NavinUiState(
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     val fontScale: FontScaleOption = FontScaleOption.STANDARD,
     val examTrack: ExamTrack = ExamTrack.GPSC_1_2,
-    val selectedModel: GeminiModelOption = GeminiModelOption.FLASH_25,
+    val selectedModel: GeminiModelOption = GeminiModelOption.HYDROGEN_4,
     val offlineCacheEnabled: Boolean = true,
     val completedNanoTopics: Set<String> = emptySet(),
     val moduleSearchQuery: String = "",

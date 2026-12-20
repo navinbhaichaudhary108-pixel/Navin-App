@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-navinapp-d4c0d175-ed2f-4dc8-9ea5-628d20027f86</string>
+    <string name="recaptcha_site_key" translatable="false">6LebZkwuAAAAAE2v7S9Fig5YABcTsW5BW31FPRKV</string>
+</resources>

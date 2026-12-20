@@ -1,0 +1,207 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all (zero trust)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null && request.auth.uid != '';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[A-Za-z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidExamTrack(track) {
+      return track in [
+        'gpsc_1_2', 'dyso', 'sti', 'psi', 'cce',
+        'gsssb', 'forest_guard', 'talati', 'clerk', 'upsc_cse'
+      ];
+    }
+
+    function isValidLang(lang) {
+      return lang in ['gu', 'hi', 'en'];
+    }
+
+    function isValidPrefLang(lang) {
+      return lang in ['gu', 'hi', 'en', 'auto'];
+    }
+
+    function isValidSpecialistId(agentId) {
+      return agentId in [
+        'research_agent', 'syllabus_agent', 'pyq_agent', 'mcq_agent',
+        'current_affairs_agent', 'tutor_agent', 'mock_test_agent',
+        'analytics_agent', 'knowledge_agent', 'study_planner_agent'
+      ];
+    }
+
+    function isValidSession(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'examTrack', 'preferredLanguage', 'status',
+          'messageCount', 'lastMessagePreview', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'examTrack', 'preferredLanguage', 'status',
+          'messageCount', 'lastMessagePreview', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidExamTrack(data.examTrack)
+        && isValidPrefLang(data.preferredLanguage)
+        && data.status in ['active', 'archived']
+        && data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 2000
+        && data.lastMessagePreview is string && data.lastMessagePreview.size() <= 400
+        && data.messages is list && data.messages.size() <= 50
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTask(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'sessionId', 'agentId', 'status', 'executionMode',
+          'intent', 'inputSummary', 'outputSummary', 'errorMessage',
+          'retryCount', 'durationMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'sessionId', 'agentId', 'status', 'executionMode',
+          'intent', 'inputSummary', 'outputSummary', 'errorMessage',
+          'retryCount', 'durationMs', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 128
+        && isValidSpecialistId(data.agentId)
+        && data.status in ['queued', 'running', 'completed', 'failed', 'not_connected']
+        && data.executionMode in ['sequential', 'parallel']
+        && data.intent is string && data.intent.size() >= 1 && data.intent.size() <= 100
+        && data.inputSummary is string && data.inputSummary.size() <= 500
+        && data.outputSummary is string && data.outputSummary.size() <= 4000
+        && data.errorMessage is string && data.errorMessage.size() <= 500
+        && data.retryCount is int && data.retryCount >= 0 && data.retryCount <= 5
+        && data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 600000
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMemory(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'memoryType', 'key', 'value', 'examTrack', 'language', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'memoryType', 'key', 'value', 'examTrack', 'language', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.memoryType in ['goal', 'weak_topic', 'strong_topic', 'preference', 'recent_topic', 'note']
+        && data.key is string && data.key.size() >= 1 && data.key.size() <= 80
+        && data.value is string && data.value.size() >= 1 && data.value.size() <= 1000
+        && isValidExamTrack(data.examTrack)
+        && isValidLang(data.language)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExecutionLog(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'sessionId', 'intent', 'selectedAgents', 'detectedLanguage',
+          'responseLanguage', 'modelUsed', 'fallbackUsed', 'verificationPassed',
+          'verificationWarnings', 'totalDurationMs', 'status', 'errorSummary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'sessionId', 'intent', 'selectedAgents', 'detectedLanguage',
+          'responseLanguage', 'modelUsed', 'fallbackUsed', 'verificationPassed',
+          'verificationWarnings', 'totalDurationMs', 'status', 'errorSummary', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 128
+        && data.intent is string && data.intent.size() >= 1 && data.intent.size() <= 100
+        && data.selectedAgents is list && data.selectedAgents.size() <= 10
+        && isValidLang(data.detectedLanguage)
+        && isValidLang(data.responseLanguage)
+        && data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 80
+        && data.fallbackUsed is bool
+        && data.verificationPassed is bool
+        && data.verificationWarnings is list && data.verificationWarnings.size() <= 10
+        && data.totalDurationMs is int && data.totalDurationMs >= 0 && data.totalDurationMs <= 600000
+        && data.status in ['success', 'partial', 'failed', 'needs_clarification']
+        && data.errorSummary is string && data.errorSummary.size() <= 500
+        && isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /agent_sessions/{sessionId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(sessionId)
+          && isValidSession(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidId(sessionId)
+          && isValidSession(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'examTrack', 'preferredLanguage', 'status',
+            'messageCount', 'lastMessagePreview', 'messages', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /agent_tasks/{taskId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(taskId)
+          && isValidTask(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidId(taskId)
+          && !(resource.data.status in ['completed', 'failed', 'not_connected'])
+          && isValidTask(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.sessionId == resource.data.sessionId
+          && request.resource.data.agentId == resource.data.agentId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'outputSummary', 'errorMessage', 'retryCount', 'durationMs', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /student_memory/{memoryId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(memoryId)
+          && isValidMemory(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidId(memoryId)
+          && isValidMemory(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.memoryType == resource.data.memoryType
+          && request.resource.data.key == resource.data.key
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'value', 'examTrack', 'language', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+
+      match /agent_execution_logs/{logId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(logId)
+          && isValidExecutionLog(request.resource.data, userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}

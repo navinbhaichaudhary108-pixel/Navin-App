@@ -42,15 +42,18 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -58,11 +61,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.core.firebase.AuthResult
 import com.example.core.localization.appCopyFor
 import com.example.core.localization.moduleCopyFor
 import com.example.core.model.AgentId
 import com.example.core.model.AppTab
 import com.example.core.model.DashboardModuleId
+import com.example.core.orchestrator.OrchestratorViewModel
 import com.example.core.viewmodel.NavinViewModel
 import com.example.ui.components.LanguagePickerSheet
 import com.example.ui.components.NotificationsSheet
@@ -96,7 +101,12 @@ private data class NavTabSpec(
 
 @Composable
 fun NavinApp(viewModel: NavinViewModel) {
+    val context = LocalContext.current
+    val orchestratorViewModel: OrchestratorViewModel = viewModel(
+        factory = OrchestratorViewModel.Factory(context)
+    )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val orchState by orchestratorViewModel.uiState.collectAsStateWithLifecycle()
     val copy = appCopyFor(state.language)
     val navinColors = NavinTheme.colors
     val navController = rememberNavController()
@@ -104,6 +114,18 @@ fun NavinApp(viewModel: NavinViewModel) {
     val scope = rememberCoroutineScope()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_HOME
+
+    LaunchedEffect(Unit) {
+        orchestratorViewModel.trySilentSignIn(context)
+    }
+
+    fun handleAuthResult(result: AuthResult) {
+        when (result) {
+            is AuthResult.Success -> orchestratorViewModel.onSignedIn(result.user)
+            AuthResult.Cancelled -> orchestratorViewModel.onAuthError(null)
+            is AuthResult.Error -> orchestratorViewModel.onAuthError(result.message)
+        }
+    }
 
     // Exact 5-tab mobile bottom navigation: Home, AI Hub, Practice, Syllabus, Profile
     val tabs = listOf(
@@ -329,6 +351,9 @@ fun NavinApp(viewModel: NavinViewModel) {
                             composable(ROUTE_PROFILE) {
                                 ProfileSettingsScreen(
                                     state = state,
+                                    orchState = orchState,
+                                    onAuthResult = ::handleAuthResult,
+                                    onSignOut = { orchestratorViewModel.signOut(context) },
                                     onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) },
                                     onCycleTheme = { viewModel.cycleQuickTheme() },
                                     onOpenNotifications = { viewModel.setNotificationSheetVisible(true) },
@@ -364,6 +389,26 @@ fun NavinApp(viewModel: NavinViewModel) {
                                 AgentWorkspaceScreen(
                                     agentId = agentId,
                                     state = state,
+                                    orchState = orchState,
+                                    onAuthResult = ::handleAuthResult,
+                                    onSignOut = { orchestratorViewModel.signOut(context) },
+                                    onLanguagePrefChange = orchestratorViewModel::setLanguagePreference,
+                                    onOrchDraftChange = orchestratorViewModel::updateDraft,
+                                    onOrchSend = {
+                                        orchestratorViewModel.sendQuery(
+                                            examTrack = state.examTrack,
+                                            appDefaultLanguage = state.language,
+                                            preferredModelId = state.selectedModel.id
+                                        )
+                                    },
+                                    onOrchNewSession = orchestratorViewModel::startNewSession,
+                                    onOrchOpenHistory = { orchestratorViewModel.setHistorySheetVisible(true) },
+                                    onOrchDismissHistory = { orchestratorViewModel.setHistorySheetVisible(false) },
+                                    onOrchSelectSession = orchestratorViewModel::openSession,
+                                    onOrchDeleteSession = orchestratorViewModel::deleteSession,
+                                    onOrchVoiceStatus = orchestratorViewModel::setVoiceListening,
+                                    onOrchVoiceTranscript = orchestratorViewModel::appendVoiceTranscript,
+                                    onOrchClearError = orchestratorViewModel::clearError,
                                     onBack = { navController.popBackStack() },
                                     onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) },
                                     onOpenLinkedModule = ::openModule,

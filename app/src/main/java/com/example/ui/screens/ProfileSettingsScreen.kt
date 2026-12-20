@@ -48,6 +48,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.core.firebase.AuthResult
+import com.example.core.firebase.GoogleSignInButton
 import com.example.core.localization.AppLanguage
 import com.example.core.localization.appCopyFor
 import com.example.core.localization.examTrackDisplayName
@@ -58,14 +60,19 @@ import com.example.core.model.FontScaleOption
 import com.example.core.model.GeminiModelOption
 import com.example.core.model.NavinUiState
 import com.example.core.model.ThemeMode
+import com.example.core.orchestrator.OrchestratorUiState
 import com.example.ui.components.NavinBrandTopBar
 import com.example.ui.components.Phase1HonestyBanner
 import com.example.ui.components.SecurityChecklistRow
 import com.example.ui.theme.NavinTheme
+import androidx.compose.material3.OutlinedButton
 
 @Composable
 fun ProfileSettingsScreen(
     state: NavinUiState,
+    orchState: OrchestratorUiState,
+    onAuthResult: (AuthResult) -> Unit,
+    onSignOut: () -> Unit,
     onOpenLanguageSheet: () -> Unit,
     onCycleTheme: () -> Unit,
     onOpenNotifications: () -> Unit,
@@ -153,7 +160,59 @@ fun ProfileSettingsScreen(
                     }
                 }
 
-                // API & Model Configuration Placeholder (Safe — zero keys stored!)
+                // Google Account & Cloud Sync Status (Phase 2)
+                item {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, navinColors.cardBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Google Account & Sync",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            val signedUser = orchState.user
+                            if (signedUser == null) {
+                                Text(
+                                    text = "Sign in with Google to save Chief Orchestrator sessions, task logs, and study memory securely.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                GoogleSignInButton(
+                                    label = "Sign in with Google",
+                                    isLoading = orchState.isAuthLoading,
+                                    onResult = onAuthResult
+                                )
+                                orchState.authError?.let { err ->
+                                    Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                }
+                            } else {
+                                Text(
+                                    text = signedUser.displayName?.takeIf { it.isNotBlank() } ?: "Student",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = signedUser.email ?: "Authenticated",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                OutlinedButton(
+                                    onClick = onSignOut,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                                ) {
+                                    Text("Sign out")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // API & Model Configuration (Firebase AI Logic + App Check — zero client keys!)
                 item {
                     Card(
                         shape = RoundedCornerShape(16.dp),
@@ -169,11 +228,15 @@ fun ProfileSettingsScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(copy.apiConfigSectionTitle, style = MaterialTheme.typography.titleMedium)
                             }
-                            Text(copy.apiConfigSubtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = "Firebase AI Logic + App Check active (no client API key stored).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
 
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = navinColors.pendingBg,
+                                color = navinColors.goldContainer.copy(alpha = 0.6f),
                                 border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.5f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -182,8 +245,8 @@ fun ProfileSettingsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(copy.apiKeyStatusLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
-                                    Text(copy.missingValue, style = MaterialTheme.typography.labelLarge, color = navinColors.pendingText)
+                                    Text("AI Backend Status", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("Firebase AI Logic", style = MaterialTheme.typography.labelLarge, color = navinColors.onGoldContainer)
                                 }
                             }
 

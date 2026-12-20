@@ -45,6 +45,7 @@ import com.example.core.model.AgentCategory
 import com.example.core.model.AgentId
 import com.example.core.model.NavinUiState
 import com.example.ui.components.AgentListCard
+import com.example.ui.components.AgentStatusLegendCard
 import com.example.ui.components.NavinBrandTopBar
 import com.example.ui.components.Phase1HonestyBanner
 import com.example.ui.theme.NavinTheme
@@ -225,7 +226,7 @@ fun AgentsHubScreen(
 
                 item {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Phase1HonestyBanner(copy = copy)
+                    AgentStatusLegendCard(appLanguage = state.language)
                 }
 
                 item { Spacer(modifier = Modifier.height(10.dp)) }

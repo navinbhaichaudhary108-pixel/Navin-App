@@ -5,11 +5,11 @@ import com.example.core.model.AgentId
 import com.example.core.model.GeminiModelOption
 
 /**
- * Phase 1 Secure Gemini API Contract for Navin App.
+ * Gemini AI Logic service contract for Navin App (Phase 2).
  *
  * - ZERO API keys are hardcoded or bundled inside client code.
- * - Live inference MUST execute server-side (or via App Check protected Phase 2 backend).
- * - Never return fake AI responses when unconfigured.
+ * - Live inference uses Firebase AI Logic (`Firebase.ai`) protected by Firebase App Check.
+ * - Never return fake AI responses when unauthenticated or when a specialist is not yet connected.
  */
 data class AgentRequestContract(
     val agentId: AgentId,
@@ -27,8 +27,8 @@ sealed interface AgentExecutionResult {
 }
 
 object GeminiServiceContract {
-    const val IS_LIVE_CONNECTED = false
+    const val IS_LIVE_CONNECTED = true
 
-    fun checkStatus(): AgentExecutionResult.NotConnectedPhase1 =
-        AgentExecutionResult.NotConnectedPhase1
+    fun checkStatus(): AgentExecutionResult.ReadySchema =
+        AgentExecutionResult.ReadySchema("Firebase AI Logic + App Check active for Chief Orchestrator.")
 }
