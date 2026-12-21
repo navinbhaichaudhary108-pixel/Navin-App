@@ -73,21 +73,37 @@ enum class ModuleCategory {
 enum class DashboardModuleId(
     val order: Int,
     val routeKey: String,
-    val category: ModuleCategory,
-    val linkedAgent: AgentId?
+    val category: ModuleCategory
 ) {
-    STUDY_ASSISTANT(1, "study_assistant", ModuleCategory.ASSISTANT, AgentId.CHIEF_ORCHESTRATOR),
-    STUDY_NOTES(2, "study_notes", ModuleCategory.LEARNING, AgentId.RESEARCH),
-    MCQ_PRACTICE(3, "mcq_practice", ModuleCategory.PRACTICE, AgentId.MCQ_GENERATION),
-    PYQ(4, "pyq", ModuleCategory.PRACTICE, AgentId.PYQ_ANALYSIS),
-    MOCK_TEST(5, "mock_test", ModuleCategory.PRACTICE, AgentId.MOCK_TEST),
-    CURRENT_AFFAIRS(6, "current_affairs", ModuleCategory.LEARNING, AgentId.CURRENT_AFFAIRS),
-    SYLLABUS(7, "syllabus", ModuleCategory.LEARNING, AgentId.SYLLABUS),
-    PDF_KNOWLEDGE_BASE(8, "pdf_knowledge_base", ModuleCategory.LEARNING, AgentId.KNOWLEDGE_BASE),
-    STUDY_PLANNER(9, "study_planner", ModuleCategory.PLANNING, AgentId.STUDY_PLANNER),
-    PERFORMANCE_ANALYTICS(10, "performance_analytics", ModuleCategory.PLANNING, AgentId.PERFORMANCE_ANALYTICS),
-    SAVED_QUESTIONS(11, "saved_questions", ModuleCategory.PRACTICE, AgentId.PERSONAL_TUTOR),
-    PROFILE_SETTINGS(12, "profile_settings", ModuleCategory.SYSTEM, null);
+    STUDY_ASSISTANT(1, "study_assistant", ModuleCategory.ASSISTANT),
+    STUDY_NOTES(2, "study_notes", ModuleCategory.LEARNING),
+    MCQ_PRACTICE(3, "mcq_practice", ModuleCategory.PRACTICE),
+    PYQ(4, "pyq", ModuleCategory.PRACTICE),
+    MOCK_TEST(5, "mock_test", ModuleCategory.PRACTICE),
+    CURRENT_AFFAIRS(6, "current_affairs", ModuleCategory.LEARNING),
+    SYLLABUS(7, "syllabus", ModuleCategory.LEARNING),
+    PDF_KNOWLEDGE_BASE(8, "pdf_knowledge_base", ModuleCategory.LEARNING),
+    STUDY_PLANNER(9, "study_planner", ModuleCategory.PLANNING),
+    PERFORMANCE_ANALYTICS(10, "performance_analytics", ModuleCategory.PLANNING),
+    SAVED_QUESTIONS(11, "saved_questions", ModuleCategory.PRACTICE),
+    PROFILE_SETTINGS(12, "profile_settings", ModuleCategory.SYSTEM);
+
+    // Computed property avoids circular enum <clinit> ordering where AgentId or DashboardModuleId can be null.
+    val linkedAgent: AgentId?
+        get() = when (this) {
+            STUDY_ASSISTANT -> AgentId.CHIEF_ORCHESTRATOR
+            STUDY_NOTES -> AgentId.RESEARCH
+            MCQ_PRACTICE -> AgentId.MCQ_GENERATION
+            PYQ -> AgentId.PYQ_ANALYSIS
+            MOCK_TEST -> AgentId.MOCK_TEST
+            CURRENT_AFFAIRS -> AgentId.CURRENT_AFFAIRS
+            SYLLABUS -> AgentId.SYLLABUS
+            PDF_KNOWLEDGE_BASE -> AgentId.KNOWLEDGE_BASE
+            STUDY_PLANNER -> AgentId.STUDY_PLANNER
+            PERFORMANCE_ANALYTICS -> AgentId.PERFORMANCE_ANALYTICS
+            SAVED_QUESTIONS -> AgentId.PERSONAL_TUTOR
+            PROFILE_SETTINGS -> null
+        }
 
     companion object {
         fun fromRouteKey(key: String?): DashboardModuleId? =
@@ -106,20 +122,35 @@ enum class AgentId(
     val indexLabel: String,
     val routeKey: String,
     val category: AgentCategory,
-    val isOrchestrator: Boolean,
-    val linkedModule: DashboardModuleId
+    val isOrchestrator: Boolean
 ) {
-    CHIEF_ORCHESTRATOR("CORE", "chief_orchestrator", AgentCategory.ORCHESTRATION, true, DashboardModuleId.STUDY_ASSISTANT),
-    RESEARCH("01", "research", AgentCategory.CONTENT, false, DashboardModuleId.STUDY_NOTES),
-    SYLLABUS("02", "syllabus", AgentCategory.CONTENT, false, DashboardModuleId.SYLLABUS),
-    PYQ_ANALYSIS("03", "pyq_analysis", AgentCategory.ASSESSMENT, false, DashboardModuleId.PYQ),
-    MCQ_GENERATION("04", "mcq_generation", AgentCategory.ASSESSMENT, false, DashboardModuleId.MCQ_PRACTICE),
-    CURRENT_AFFAIRS("05", "current_affairs", AgentCategory.CONTENT, false, DashboardModuleId.CURRENT_AFFAIRS),
-    PERSONAL_TUTOR("06", "personal_tutor", AgentCategory.COACHING, false, DashboardModuleId.STUDY_ASSISTANT),
-    MOCK_TEST("07", "mock_test", AgentCategory.ASSESSMENT, false, DashboardModuleId.MOCK_TEST),
-    PERFORMANCE_ANALYTICS("08", "performance_analytics", AgentCategory.COACHING, false, DashboardModuleId.PERFORMANCE_ANALYTICS),
-    KNOWLEDGE_BASE("09", "knowledge_base", AgentCategory.CONTENT, false, DashboardModuleId.PDF_KNOWLEDGE_BASE),
-    STUDY_PLANNER("10", "study_planner", AgentCategory.COACHING, false, DashboardModuleId.STUDY_PLANNER);
+    CHIEF_ORCHESTRATOR("CORE", "chief_orchestrator", AgentCategory.ORCHESTRATION, true),
+    RESEARCH("01", "research", AgentCategory.CONTENT, false),
+    SYLLABUS("02", "syllabus", AgentCategory.CONTENT, false),
+    PYQ_ANALYSIS("03", "pyq_analysis", AgentCategory.ASSESSMENT, false),
+    MCQ_GENERATION("04", "mcq_generation", AgentCategory.ASSESSMENT, false),
+    CURRENT_AFFAIRS("05", "current_affairs", AgentCategory.CONTENT, false),
+    PERSONAL_TUTOR("06", "personal_tutor", AgentCategory.COACHING, false),
+    MOCK_TEST("07", "mock_test", AgentCategory.ASSESSMENT, false),
+    PERFORMANCE_ANALYTICS("08", "performance_analytics", AgentCategory.COACHING, false),
+    KNOWLEDGE_BASE("09", "knowledge_base", AgentCategory.CONTENT, false),
+    STUDY_PLANNER("10", "study_planner", AgentCategory.COACHING, false);
+
+    // Computed property avoids circular enum <clinit> ordering where linkedModule became null at runtime.
+    val linkedModule: DashboardModuleId
+        get() = when (this) {
+            CHIEF_ORCHESTRATOR -> DashboardModuleId.STUDY_ASSISTANT
+            RESEARCH -> DashboardModuleId.STUDY_NOTES
+            SYLLABUS -> DashboardModuleId.SYLLABUS
+            PYQ_ANALYSIS -> DashboardModuleId.PYQ
+            MCQ_GENERATION -> DashboardModuleId.MCQ_PRACTICE
+            CURRENT_AFFAIRS -> DashboardModuleId.CURRENT_AFFAIRS
+            PERSONAL_TUTOR -> DashboardModuleId.STUDY_ASSISTANT
+            MOCK_TEST -> DashboardModuleId.MOCK_TEST
+            PERFORMANCE_ANALYTICS -> DashboardModuleId.PERFORMANCE_ANALYTICS
+            KNOWLEDGE_BASE -> DashboardModuleId.PDF_KNOWLEDGE_BASE
+            STUDY_PLANNER -> DashboardModuleId.STUDY_PLANNER
+        }
 
     companion object {
         val specialists: List<AgentId> = entries.filter { !it.isOrchestrator }

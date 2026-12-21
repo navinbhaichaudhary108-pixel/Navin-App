@@ -2,4 +2,5 @@
 <resources>
     <string name="firestore_database_id" translatable="false">ai-studio-android-navinapp-d4c0d175-ed2f-4dc8-9ea5-628d20027f86</string>
     <string name="recaptcha_site_key" translatable="false">6LebZkwuAAAAAE2v7S9Fig5YABcTsW5BW31FPRKV</string>
+    <string name="google_web_client_id" translatable="false">148005586886-m79gsrqebp71rki9vcngsfcu7gl9242e.apps.googleusercontent.com</string>
 </resources>

@@ -72,7 +72,9 @@ object GoogleAuthHelper {
             "string",
             context.packageName
         )
-        return if (resId != 0) context.getString(resId) else ""
+        val generated = if (resId != 0) context.getString(resId).trim() else ""
+        if (generated.isNotBlank()) return generated
+        return runCatching { context.getString(R.string.google_web_client_id).trim() }.getOrDefault("")
     }
 
     suspend fun attemptAutoSignIn(context: Context): FirebaseUser? {
