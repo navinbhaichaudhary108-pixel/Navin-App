@@ -16,6 +16,9 @@ interface RecallDao {
     @Query("SELECT * FROM recall_items")
     suspend fun getAllRecallItems(): List<RecallItemEntity>
 
+    @Query("SELECT COUNT(*) FROM recall_items")
+    suspend fun countRecallItems(): Int
+
     @Query("SELECT COUNT(*) FROM recall_items WHERE nextDueEpochDay <= :todayEpochDay")
     suspend fun countDueOrOverdue(todayEpochDay: Long): Int
 

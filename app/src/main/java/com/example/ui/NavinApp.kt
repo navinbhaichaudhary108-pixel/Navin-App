@@ -68,6 +68,7 @@ import com.example.core.model.AgentId
 import com.example.core.model.AppTab
 import com.example.core.model.DashboardModuleId
 import com.example.core.orchestrator.OrchestratorViewModel
+import com.example.core.recall.RecallScheduler
 import com.example.core.recall.RecallViewModel
 import com.example.core.specialists.SpecialistsViewModel
 import com.example.core.viewmodel.NavinViewModel
@@ -75,13 +76,13 @@ import com.example.ui.components.LanguagePickerSheet
 import com.example.ui.components.NotificationsSheet
 import com.example.ui.components.ThemePickerSheet
 import com.example.ui.components.moduleIcon
-import com.example.ui.recall.RecallHubScreen
 import com.example.ui.screens.AgentWorkspaceScreen
 import com.example.ui.screens.AgentsHubScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.ModuleDetailScreen
 import com.example.ui.screens.PracticeHubScreen
 import com.example.ui.screens.ProfileSettingsScreen
+import com.example.ui.screens.SmartRecallScreen
 import com.example.ui.screens.SyllabusScreen
 import com.example.ui.theme.NavinTheme
 import kotlinx.coroutines.launch
@@ -324,6 +325,9 @@ fun NavinApp(viewModel: NavinViewModel) {
                             startDestination = ROUTE_HOME
                         ) {
                             composable(ROUTE_HOME) {
+                                val todayEpoch = RecallScheduler.todayEpochDay()
+                                val dueCount = recallState.items.count { it.nextDueEpochDay <= todayEpoch }
+                                val countdownBadge = RecallScheduler.formatCountdownBadge(recallState.config.examDateEpochDay, todayEpoch)
                                 DashboardScreen(
                                     state = state,
                                     onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) },
@@ -334,7 +338,11 @@ fun NavinApp(viewModel: NavinViewModel) {
                                     onSearchQueryChange = viewModel::updateModuleSearch,
                                     onOpenModule = ::openModule,
                                     onOpenAgent = ::openAgent,
-                                    onOpenSettingsTab = { navigateToTab(ROUTE_PROFILE) }
+                                    onOpenSettingsTab = { navigateToTab(ROUTE_PROFILE) },
+                                    onOpenSmartRecall = { navController.navigate(ROUTE_RECALL) },
+                                    recallDueCount = dueCount,
+                                    recallStreakDays = recallState.streakDays,
+                                    recallCountdownBadge = countdownBadge
                                 )
                             }
                             composable(ROUTE_AI_HUB) {
@@ -345,7 +353,8 @@ fun NavinApp(viewModel: NavinViewModel) {
                                     onOpenNotifications = { viewModel.setNotificationSheetVisible(true) },
                                     onOpenMenu = ::openDrawer,
                                     onSelectCategory = viewModel::selectAgentCategory,
-                                    onOpenAgent = ::openAgent
+                                    onOpenAgent = ::openAgent,
+                                    onOpenSmartRecall = { navController.navigate(ROUTE_RECALL) }
                                 )
                             }
                             composable(ROUTE_PRACTICE) {
@@ -397,7 +406,7 @@ fun NavinApp(viewModel: NavinViewModel) {
                                 )
                             }
                             composable(ROUTE_RECALL) {
-                                RecallHubScreen(
+                                SmartRecallScreen(
                                     recallState = recallState,
                                     recallViewModel = recallViewModel,
                                     userId = orchState.user?.uid,

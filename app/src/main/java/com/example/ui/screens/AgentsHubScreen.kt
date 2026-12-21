@@ -19,13 +19,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -58,7 +65,8 @@ fun AgentsHubScreen(
     onOpenNotifications: () -> Unit,
     onOpenMenu: () -> Unit,
     onSelectCategory: (AgentCategory?) -> Unit,
-    onOpenAgent: (AgentId) -> Unit
+    onOpenAgent: (AgentId) -> Unit,
+    onOpenSmartRecall: () -> Unit = {}
 ) {
     val copy = appCopyFor(state.language)
     val navinColors = NavinTheme.colors
@@ -170,6 +178,52 @@ fun AgentsHubScreen(
                         language = state.language,
                         onClick = { onOpenAgent(AgentId.CHIEF_ORCHESTRATOR) }
                     )
+                }
+
+                // One-tap Smart Recall (રિવિઝન હબ) shortcut
+                item {
+                    Card(
+                        onClick = onOpenSmartRecall,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = navinColors.goldContainer.copy(alpha = 0.7f)),
+                        border = BorderStroke(1.2.dp, navinColors.goldAccent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ai_hub_smart_recall_shortcut")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = "Smart Recall",
+                                tint = navinColors.onGoldContainer,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Smart Recall (રિવિઝન હબ)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = navinColors.onGoldContainer
+                                )
+                                Text(
+                                    text = "Today • Topics • Focus Timer • Stats",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = navinColors.onGoldContainer.copy(alpha = 0.85f)
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = "Open Smart Recall",
+                                tint = navinColors.onGoldContainer
+                            )
+                        }
+                    }
                 }
 
                 // Category filter strip

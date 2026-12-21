@@ -103,6 +103,7 @@ class RecallViewModel(
     init {
         viewModelScope.launch(Dispatchers.IO) {
             RecallDatabase.ensureDefaultPresets(dao)
+            RecallDatabase.ensureStarterTopics(dao)
         }
         viewModelScope.launch {
             dao.observeRecallItems().collect { items ->
