@@ -289,7 +289,7 @@ class OrchestratorViewModel(
                         lastVerification = result.verification,
                         lastModelUsed = result.modelUsed,
                         lastFallbackUsed = result.fallbackUsed,
-                        errorMessage = result.errorMessage
+                        errorMessage = if (result.status == "failed") result.errorMessage else null
                     )
                 }
 

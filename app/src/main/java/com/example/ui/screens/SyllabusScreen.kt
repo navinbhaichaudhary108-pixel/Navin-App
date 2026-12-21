@@ -24,12 +24,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,7 +59,8 @@ fun SyllabusScreen(
     onCycleTheme: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenMenu: () -> Unit,
-    onToggleNanoTopic: (String) -> Unit
+    onToggleNanoTopic: (String) -> Unit,
+    onAddTopicToRecall: (subject: String, topic: String) -> Unit = { _, _ -> }
 ) {
     val copy = appCopyFor(state.language)
     val navinColors = NavinTheme.colors
@@ -274,6 +277,22 @@ fun SyllabusScreen(
                                                                     color = MaterialTheme.colorScheme.onSurface,
                                                                     modifier = Modifier.weight(1f)
                                                                 )
+                                                                IconButton(
+                                                                    onClick = {
+                                                                        onAddTopicToRecall(
+                                                                            subject.label(state.language),
+                                                                            micro.label(state.language)
+                                                                        )
+                                                                    },
+                                                                    modifier = Modifier.testTag("syllabus_add_recall_${micro.id}")
+                                                                ) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Rounded.PlaylistAdd,
+                                                                        contentDescription = "Add to Recall",
+                                                                        tint = navinColors.goldAccentStrong,
+                                                                        modifier = Modifier.size(20.dp)
+                                                                    )
+                                                                }
                                                                 Icon(
                                                                     imageVector = if (isMicroExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                                                                     contentDescription = null,

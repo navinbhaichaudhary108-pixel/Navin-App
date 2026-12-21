@@ -421,6 +421,102 @@ service cloud.firestore {
         && isValidTimestamp(data.createdAt);
     }
 
+    // ---- Smart Recall, Focus Timer & Analytics Hub Validators ----
+
+    function isValidRecallItem(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'subject', 'title', 'pagesCount', 'estimatedMinutes',
+          'revisionLevel', 'nextDueEpochDay', 'lastReviewedEpochDay',
+          'lastRating', 'reviewCount', 'sourceType', 'notes', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'subject', 'title', 'pagesCount', 'estimatedMinutes',
+          'revisionLevel', 'nextDueEpochDay', 'lastReviewedEpochDay',
+          'lastRating', 'reviewCount', 'sourceType', 'notes', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.pagesCount is int && data.pagesCount >= 0 && data.pagesCount <= 5000
+        && data.estimatedMinutes is int && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 600
+        && data.revisionLevel is int && data.revisionLevel >= 1 && data.revisionLevel <= 5
+        && data.nextDueEpochDay is int
+        && data.lastReviewedEpochDay is int && data.lastReviewedEpochDay >= 0
+        && data.lastRating is string && data.lastRating.size() <= 16
+        && data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 10000
+        && data.sourceType in ['manual', 'syllabus', 'notes']
+        && data.notes is string && data.notes.size() <= 1000
+        && data.updatedAtMs is int && data.updatedAtMs >= 0
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFocusSession(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'presetId', 'presetTitle', 'category', 'subject',
+          'topicId', 'topicTitle', 'startedAtMs', 'endedAtMs',
+          'durationSeconds', 'isBreak', 'dateEpochDay', 'hourOfDay', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'presetId', 'presetTitle', 'category', 'subject',
+          'topicId', 'topicTitle', 'startedAtMs', 'endedAtMs',
+          'durationSeconds', 'isBreak', 'dateEpochDay', 'hourOfDay', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.presetId is string && data.presetId.size() <= 128
+        && data.presetTitle is string && data.presetTitle.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100
+        && data.topicId is string && data.topicId.size() <= 128
+        && data.topicTitle is string && data.topicTitle.size() <= 160
+        && data.startedAtMs is int && data.startedAtMs >= 0
+        && data.endedAtMs is int && data.endedAtMs >= 0
+        && data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400
+        && data.isBreak is bool
+        && data.dateEpochDay is int
+        && data.hourOfDay is int && data.hourOfDay >= 0 && data.hourOfDay <= 23
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTimerPreset(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'category', 'isCountdown', 'durationMinutes',
+          'isPinned', 'isDefault', 'sortOrder', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'category', 'isCountdown', 'durationMinutes',
+          'isPinned', 'isDefault', 'sortOrder', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.isCountdown is bool
+        && data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 300
+        && data.isPinned is bool
+        && data.isDefault is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 500
+        && data.updatedAtMs is int && data.updatedAtMs >= 0
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRecallSettings(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'examTitle', 'examDateEpochDay', 'dailyGoalMinutes',
+          'reminderEnabled', 'reminderHour', 'reminderMinute', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'examTitle', 'examDateEpochDay', 'dailyGoalMinutes',
+          'reminderEnabled', 'reminderHour', 'reminderMinute', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.examTitle is string && data.examTitle.size() >= 1 && data.examTitle.size() <= 80
+        && data.examDateEpochDay is int
+        && data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 15 && data.dailyGoalMinutes <= 720
+        && data.reminderEnabled is bool
+        && data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23
+        && data.reminderMinute is int && data.reminderMinute >= 0 && data.reminderMinute <= 59
+        && isValidTimestamp(data.updatedAt);
+    }
+
     // ---- Per-User Isolated Matches ----
 
     match /users/{userId} {
@@ -614,6 +710,32 @@ service cloud.firestore {
         allow create: if isOwner(userId) && isValidId(queryId) && isValidKnowledgeQuery(request.resource.data, userId);
         allow update: if false;
         allow delete: if isOwner(userId) && isValidId(queryId);
+      }
+
+      // ---- Smart Recall, Focus Timer & Analytics Hub ----
+
+      match /recall_items/{itemId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(itemId) && isValidRecallItem(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /focus_sessions/{sessionId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(sessionId) && isValidFocusSession(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /timer_presets/{presetId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(presetId) && isValidTimerPreset(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(presetId);
+      }
+
+      match /recall_settings/{configId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && configId == 'config' && isValidRecallSettings(request.resource.data, userId);
+        allow delete: if isOwner(userId) && configId == 'config';
       }
     }
   }

@@ -62,12 +62,22 @@ import com.example.core.model.NavinUiState
 import com.example.core.model.ThemeMode
 import com.example.core.orchestrator.OrchestratorUiState
 import com.example.core.orchestrator.StudentMemoryDoc
+import com.example.core.recall.ExamCountdownConfig
+import com.example.core.recall.RecallScheduler
 import com.example.ui.components.NavinBrandTopBar
 import com.example.ui.components.Phase1HonestyBanner
 import com.example.ui.components.SecurityChecklistRow
 import com.example.ui.components.StudentMemoryCard
+import com.example.ui.recall.ExamCountdownSettingsDialog
+import com.example.ui.recall.recallCopyFor
 import com.example.ui.theme.NavinTheme
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import java.util.Locale
 
 @Composable
 fun ProfileSettingsScreen(
@@ -87,10 +97,14 @@ fun ProfileSettingsScreen(
     onToggleOfflineCache: (Boolean) -> Unit,
     memoryRecords: List<StudentMemoryDoc> = emptyList(),
     onAddMemory: (memoryType: String, value: String) -> Unit = { _, _ -> },
-    onDeleteMemory: (memoryId: String) -> Unit = {}
+    onDeleteMemory: (memoryId: String) -> Unit = {},
+    recallConfig: ExamCountdownConfig = ExamCountdownConfig(),
+    onUpdateRecallConfig: (ExamCountdownConfig) -> Unit = {}
 ) {
     val copy = appCopyFor(state.language)
+    val recallCopy = recallCopyFor(state.language)
     val navinColors = NavinTheme.colors
+    var showRecallConfigDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -382,6 +396,59 @@ fun ProfileSettingsScreen(
                     }
                 }
 
+                // Exam Countdown & Daily Revision Reminder Card
+                item {
+                    val badge = RecallScheduler.formatCountdownBadge(recallConfig.examDateEpochDay)
+                    val timeLabel = String.format(Locale.ENGLISH, "%02d:%02d", recallConfig.reminderHour, recallConfig.reminderMinute)
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, navinColors.cardBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = navinColors.goldAccentStrong, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(recallCopy.settingsDialogTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = navinColors.goldContainer
+                                ) {
+                                    Text(
+                                        text = badge,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = navinColors.onGoldContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "${recallConfig.examTitle} • ${RecallScheduler.formatFullDate(recallConfig.examDateEpochDay)} • ${RecallScheduler.formatDurationMinutes(recallConfig.dailyGoalMinutes)}/day",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (recallConfig.reminderEnabled) "${recallCopy.reminderLabel}: $timeLabel" else "${recallCopy.reminderLabel}: Off",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = { showRecallConfigDialog = true },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("settings_configure_recall_reminder")
+                            ) {
+                                Text("Configure Countdown & Reminder")
+                            }
+                        }
+                    }
+                }
+
                 // Language selector
                 item {
                     Card(
@@ -568,5 +635,17 @@ fun ProfileSettingsScreen(
                 item { Spacer(modifier = Modifier.height(10.dp)) }
             }
         }
+    }
+
+    if (showRecallConfigDialog) {
+        ExamCountdownSettingsDialog(
+            current = recallConfig,
+            copy = recallCopy,
+            onDismiss = { showRecallConfigDialog = false },
+            onSave = { updated ->
+                onUpdateRecallConfig(updated)
+                showRecallConfigDialog = false
+            }
+        )
     }
 }

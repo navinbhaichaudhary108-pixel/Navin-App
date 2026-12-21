@@ -87,7 +87,8 @@ fun ModuleDetailScreen(
     onBack: () -> Unit,
     onOpenLanguageSheet: () -> Unit,
     onOpenAgent: (AgentId) -> Unit,
-    onOpenModule: (DashboardModuleId) -> Unit
+    onOpenModule: (DashboardModuleId) -> Unit,
+    onAddNoteToRecall: (subject: String, title: String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val copy = appCopyFor(state.language)
@@ -319,7 +320,29 @@ fun ModuleDetailScreen(
                                 onClearBanners = specViewModel::clearBanners
                             )
                             DashboardModuleId.STUDY_PLANNER -> StudyPlannerPreview(copy = copy)
-                            DashboardModuleId.STUDY_NOTES -> PrintableNotesPreview(copy = copy)
+                            DashboardModuleId.STUDY_NOTES -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                PrintableNotesPreview(copy = copy)
+                                Button(
+                                    onClick = {
+                                        onAddNoteToRecall(
+                                            examTrackDisplayName(state.examTrack, state.language),
+                                            moduleCopy.title
+                                        )
+                                        onOpenModule(DashboardModuleId.STUDY_PLANNER)
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = navinColors.goldContainer,
+                                        contentColor = navinColors.onGoldContainer
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("notes_add_to_recall_button")
+                                ) {
+                                    Text("+ Add to Recall")
+                                }
+                            }
                             else -> {
                                 Card(
                                     shape = RoundedCornerShape(16.dp),

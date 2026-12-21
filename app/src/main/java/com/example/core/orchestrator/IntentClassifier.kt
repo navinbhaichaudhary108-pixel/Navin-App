@@ -129,22 +129,23 @@ object IntentClassifier {
             )
         }
 
-        // 5. MCQ Generation -> Syllabus Agent + MCQ Agent
+        // 5. Direct MCQ / Quiz Generation -> MCQ Generation Agent
         if (containsAny(
                 lower,
-                "mcq", "multiple choice", "quiz", "practice question", "generate questions",
-                "એમસીક્યુ", "एमसीक्यू", "બહુવિકલ્પી", "वस्तुनिष्ठ"
+                "mcq", "mcqs", "multiple choice", "quiz", "practice question", "generate questions",
+                "questions", "એમસીક્યુ", "ક્વિઝ", "પ્રશ્નો બનાવો", "પ્રશ્ન બનાવો",
+                "एमसीक्यू", "प्रश्न बनाएं", "બહુવિકલ્પી", "वस्तुनिष्ठ"
             )
         ) {
             return RoutingPlan(
                 intent = OrchestratorIntent.GENERATE_MCQS,
-                selectedAgentIds = listOf(AgentRegistry.SYLLABUS_AGENT, AgentRegistry.MCQ_AGENT),
+                selectedAgentIds = listOf(AgentRegistry.MCQ_AGENT),
                 executionMode = ExecutionMode.SEQUENTIAL,
                 detectedExamTrack = detectedExam,
                 detectedSubject = subject,
                 requestedCount = requestedCount ?: 5,
                 languageResolution = langRes,
-                reasoning = "MCQ generation runs sequentially: Syllabus Agent maps units before MCQ Generation Agent creates questions."
+                reasoning = "Straightforward MCQ/quiz requests route directly to MCQ Generation Agent without blocking on Syllabus Agent."
             )
         }
 

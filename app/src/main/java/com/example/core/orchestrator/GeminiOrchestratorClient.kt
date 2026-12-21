@@ -38,8 +38,11 @@ interface OrchestratorAiGateway {
     companion object {
         const val PRIMARY_MODEL_ID = "gemini-4-hydrogen"
         const val FALLBACK_MODEL_ID = "gemini-3.5-flash-lite"
-        const val PRIMARY_TIMEOUT_MS = 25_000L
-        const val FALLBACK_TIMEOUT_MS = 35_000L
+        // Fast failover from gemini-4-hydrogen to gemini-3.5-flash-lite when primary is slow
+        const val PRIMARY_TIMEOUT_MS = 14_000L
+        const val FALLBACK_TIMEOUT_MS = 26_000L
+        // Slightly larger than PRIMARY + FALLBACK (40s) so outer timeout never kills fallback mid-flight
+        const val TASK_TIMEOUT_MS = 42_000L
     }
 }
 

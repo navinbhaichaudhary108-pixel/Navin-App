@@ -174,10 +174,14 @@ class OrchestratorTest {
         assertEquals(ExecutionMode.PARALLEL, explain.executionMode)
 
         val mcq = IntentClassifier.classify("Generate 50 GPSC MCQs.", ExamTrack.DYSO)
-        assertEquals(listOf(AgentRegistry.SYLLABUS_AGENT, AgentRegistry.MCQ_AGENT), mcq.selectedAgentIds)
-        assertEquals(ExecutionMode.SEQUENTIAL, mcq.executionMode)
+        assertEquals(listOf(AgentRegistry.MCQ_AGENT), mcq.selectedAgentIds)
         assertEquals(ExamTrack.GPSC_1_2, mcq.detectedExamTrack)
         assertEquals(50, mcq.requestedCount)
+
+        val guMcq = IntentClassifier.classify("GPSC માટે 5 MCQs બનાવો", ExamTrack.GPSC_1_2)
+        assertEquals(OrchestratorIntent.GENERATE_MCQS, guMcq.intent)
+        assertEquals(listOf(AgentRegistry.MCQ_AGENT), guMcq.selectedAgentIds)
+        assertEquals(5, guMcq.requestedCount)
 
         val pyq = IntentClassifier.classify("Analyze previous year questions.", ExamTrack.UPSC_CSE)
         assertEquals(listOf(AgentRegistry.PYQ_AGENT, AgentRegistry.RESEARCH_AGENT), pyq.selectedAgentIds)

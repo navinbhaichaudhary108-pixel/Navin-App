@@ -68,12 +68,14 @@ import com.example.core.model.AgentId
 import com.example.core.model.AppTab
 import com.example.core.model.DashboardModuleId
 import com.example.core.orchestrator.OrchestratorViewModel
+import com.example.core.recall.RecallViewModel
 import com.example.core.specialists.SpecialistsViewModel
 import com.example.core.viewmodel.NavinViewModel
 import com.example.ui.components.LanguagePickerSheet
 import com.example.ui.components.NotificationsSheet
 import com.example.ui.components.ThemePickerSheet
 import com.example.ui.components.moduleIcon
+import com.example.ui.recall.RecallHubScreen
 import com.example.ui.screens.AgentWorkspaceScreen
 import com.example.ui.screens.AgentsHubScreen
 import com.example.ui.screens.DashboardScreen
@@ -91,6 +93,7 @@ private const val ROUTE_SYLLABUS = "syllabus"
 private const val ROUTE_PROFILE = "profile"
 private const val ROUTE_MODULE = "module/{moduleKey}"
 private const val ROUTE_AGENT = "agent/{agentKey}"
+private const val ROUTE_RECALL = "recall"
 
 private data class NavTabSpec(
     val tab: AppTab,
@@ -109,9 +112,13 @@ fun NavinApp(viewModel: NavinViewModel) {
     val specialistsViewModel: SpecialistsViewModel = viewModel(
         factory = SpecialistsViewModel.Factory(context)
     )
+    val recallViewModel: RecallViewModel = viewModel(
+        factory = RecallViewModel.Factory(context)
+    )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val orchState by orchestratorViewModel.uiState.collectAsStateWithLifecycle()
     val specState by specialistsViewModel.uiState.collectAsStateWithLifecycle()
+    val recallState by recallViewModel.uiState.collectAsStateWithLifecycle()
     val copy = appCopyFor(state.language)
     val navinColors = NavinTheme.colors
     val navController = rememberNavController()
@@ -125,6 +132,10 @@ fun NavinApp(viewModel: NavinViewModel) {
 
     LaunchedEffect(orchState.user?.uid, state.examTrack) {
         specialistsViewModel.syncUser(orchState.user?.uid, state.examTrack, state.language)
+    }
+
+    LaunchedEffect(orchState.user?.uid) {
+        recallViewModel.syncWithCloud(orchState.user?.uid)
     }
 
     fun handleAuthResult(result: AuthResult) {
@@ -158,6 +169,7 @@ fun NavinApp(viewModel: NavinViewModel) {
         when (id) {
             DashboardModuleId.PROFILE_SETTINGS -> navigateToTab(ROUTE_PROFILE)
             DashboardModuleId.SYLLABUS -> navigateToTab(ROUTE_SYLLABUS)
+            DashboardModuleId.STUDY_PLANNER -> navController.navigate(ROUTE_RECALL)
             else -> navController.navigate("module/${id.routeKey}")
         }
     }
@@ -353,7 +365,10 @@ fun NavinApp(viewModel: NavinViewModel) {
                                     onCycleTheme = { viewModel.cycleQuickTheme() },
                                     onOpenNotifications = { viewModel.setNotificationSheetVisible(true) },
                                     onOpenMenu = ::openDrawer,
-                                    onToggleNanoTopic = viewModel::toggleNanoTopic
+                                    onToggleNanoTopic = viewModel::toggleNanoTopic,
+                                    onAddTopicToRecall = { subject, topic ->
+                                        recallViewModel.importSyllabusTopic(subject, topic)
+                                    }
                                 )
                             }
                             composable(ROUTE_PROFILE) {
@@ -376,7 +391,25 @@ fun NavinApp(viewModel: NavinViewModel) {
                                     onAddMemory = { type, value ->
                                         specialistsViewModel.addStudentMemory(type, value, state.examTrack, state.language)
                                     },
-                                    onDeleteMemory = specialistsViewModel::deleteStudentMemory
+                                    onDeleteMemory = specialistsViewModel::deleteStudentMemory,
+                                    recallConfig = recallState.config,
+                                    onUpdateRecallConfig = recallViewModel::updateConfig
+                                )
+                            }
+                            composable(ROUTE_RECALL) {
+                                RecallHubScreen(
+                                    recallState = recallState,
+                                    recallViewModel = recallViewModel,
+                                    userId = orchState.user?.uid,
+                                    examTrack = state.examTrack,
+                                    language = state.language,
+                                    preferredModelId = state.selectedModel.id,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) },
+                                    onNavigateToSignIn = { promptMsg ->
+                                        orchestratorViewModel.setSignInPrompt(promptMsg)
+                                        navigateToTab(ROUTE_PROFILE)
+                                    }
                                 )
                             }
                             composable(
@@ -395,7 +428,10 @@ fun NavinApp(viewModel: NavinViewModel) {
                                     onBack = { navController.popBackStack() },
                                     onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) },
                                     onOpenAgent = ::openAgent,
-                                    onOpenModule = ::openModule
+                                    onOpenModule = ::openModule,
+                                    onAddNoteToRecall = { subject, title ->
+                                        recallViewModel.addNoteToRecall(subject, title)
+                                    }
                                 )
                             }
                             composable(

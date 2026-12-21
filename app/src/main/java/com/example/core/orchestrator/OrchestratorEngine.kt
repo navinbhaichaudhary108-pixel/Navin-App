@@ -72,8 +72,8 @@ class OrchestratorEngine(
     private val persistence: OrchestratorPersistence? = null,
     private val specialistsRepo: SpecialistsRepository? = null,
     private val searchGateway: GroundedSearchGateway? = null,
-    private val maxRetries: Int = 2,
-    private val taskTimeoutMs: Long = OrchestratorAiGateway.PRIMARY_TIMEOUT_MS,
+    private val maxRetries: Int = 1,
+    private val taskTimeoutMs: Long = OrchestratorAiGateway.TASK_TIMEOUT_MS,
     private val retryBackoffMs: Long = 350L
 ) {
     private val pyqAgent = PyqAnalysisAgent(aiGateway)
@@ -643,13 +643,15 @@ class OrchestratorEngine(
                 delay(retryBackoffMs * (1L shl (attempt - 1)).coerceAtMost(4L))
             }
             try {
+                val primaryAttemptTimeoutMs = OrchestratorAiGateway.PRIMARY_TIMEOUT_MS
+                    .coerceAtMost(taskTimeoutMs.coerceAtLeast(1000L))
                 val aiRes = withTimeout(taskTimeoutMs.coerceAtLeast(1000L)) {
                     aiGateway.generateStructuredJson(
                         prompt = prompt,
                         systemInstruction = GeminiOrchestratorClient.DEFAULT_SYSTEM_GUARDRAIL,
                         responseSchemaType = schemaType,
                         preferredModelId = preferredModelId,
-                        timeoutMs = taskTimeoutMs
+                        timeoutMs = primaryAttemptTimeoutMs
                     )
                 }
                 val parsed = parseStructuredResponse(aiRes.rawJson, isMcqAgent)
@@ -824,7 +826,9 @@ class OrchestratorEngine(
         notConnectedAgents: List<String>,
         responseLang: AppLanguage
     ): SynthesizedResult {
-        val sections = mutableListOf<String>()
+        val successSections = mutableListOf<String>()
+        val failureSections = mutableListOf<String>()
+        val unavailableSections = mutableListOf<String>()
         val allMcqs = mutableListOf<GeneratedMcqItem>()
         val allSources = mutableListOf<String>()
         val errors = mutableListOf<String>()
@@ -840,19 +844,29 @@ class OrchestratorEngine(
                     successCount++
                     modelUsed = outcome.modelUsed
                     fallbackUsed = fallbackUsed || outcome.fallbackUsed
-                    sections.add("### $specName\n${outcome.body}")
+                    successSections.add("### $specName\n${outcome.body}")
                     allMcqs.addAll(outcome.mcqs)
                     allSources.addAll(outcome.sources)
                 }
                 is AgentCallOutcome.Failure -> {
                     failedCount++
                     errors.add(outcome.errorMessage)
-                    sections.add("### $specName\n[Failed] ${outcome.errorMessage}")
+                    failureSections.add("### $specName\n[Failed] ${outcome.errorMessage}")
                 }
                 is AgentCallOutcome.NotConnected -> {
-                    sections.add("### $specName\n[${localizedNotConnectedTitle(responseLang)}] ${outcome.reason}")
+                    unavailableSections.add("### $specName\n[${localizedNotConnectedTitle(responseLang)}] ${outcome.reason}")
                 }
                 null -> Unit
+            }
+        }
+
+        // If at least one primary agent succeeded, keep the main chat clean and omit
+        // noisy [Failed] blocks (failure details remain preserved in the execution log).
+        val sections = mutableListOf<String>().apply {
+            addAll(successSections)
+            if (successCount == 0) {
+                addAll(failureSections)
+                addAll(unavailableSections)
             }
         }
 
