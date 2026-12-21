@@ -30,6 +30,12 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
 
+      - name: Print public SHA-1 and SHA-256 for Firebase Console
+        env:
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          keytool -list -v -keystore "$RUNNER_TEMP/upload-keystore.jks" -storepass:env STORE_PASSWORD | grep -E "Alias name:|SHA1:|SHA256:" || true
+
       - name: Build signed Release APK
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/upload-keystore.jks

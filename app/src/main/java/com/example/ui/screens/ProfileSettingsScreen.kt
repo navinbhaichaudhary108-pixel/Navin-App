@@ -193,7 +193,55 @@ fun ProfileSettingsScreen(
                                     onResult = onAuthResult
                                 )
                                 orchState.authError?.let { err ->
-                                    Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                                    androidx.compose.foundation.text.selection.SelectionContainer {
+                                        Text(
+                                            err,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                    if (err.contains("SHA-1:")) {
+                                        val sha1Line = err.lineSequence()
+                                            .firstOrNull { it.startsWith("SHA-1:") }
+                                            ?.removePrefix("SHA-1:")
+                                            ?.trim()
+                                            .orEmpty()
+                                        val sha256Line = err.lineSequence()
+                                            .firstOrNull { it.startsWith("SHA-256:") }
+                                            ?.removePrefix("SHA-256:")
+                                            ?.trim()
+                                            .orEmpty()
+                                        if (sha1Line.isNotBlank() || sha256Line.isNotBlank()) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                if (sha1Line.isNotBlank()) {
+                                                    OutlinedButton(
+                                                        onClick = {
+                                                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(sha1Line))
+                                                        },
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        modifier = Modifier.weight(1f).height(48.dp)
+                                                    ) {
+                                                        Text("Copy SHA-1", maxLines = 1)
+                                                    }
+                                                }
+                                                if (sha256Line.isNotBlank()) {
+                                                    OutlinedButton(
+                                                        onClick = {
+                                                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(sha256Line))
+                                                        },
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        modifier = Modifier.weight(1f).height(48.dp)
+                                                    ) {
+                                                        Text("Copy SHA-256", maxLines = 1)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             } else {
                                 Text(

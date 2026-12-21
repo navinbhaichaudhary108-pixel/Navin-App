@@ -66,4 +66,15 @@ class AppLaunchCrashTest {
             clientId.endsWith(".apps.googleusercontent.com")
         )
     }
+
+    @Test
+    fun `GoogleAuthHelper error formatter handles missing certificates safely`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val formatted = com.example.core.firebase.GoogleAuthHelper.formatAuthError(
+            context = context,
+            detail = "Developer console is not set up correctly.",
+            errorType = "android.credentials.GetCredentialException.TYPE_NO_CREDENTIAL"
+        )
+        assertTrue(formatted.contains("Developer console is not set up correctly."))
+    }
 }
