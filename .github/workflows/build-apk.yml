@@ -36,12 +36,41 @@ jobs:
         run: |
           keytool -list -v -keystore "$RUNNER_TEMP/upload-keystore.jks" -storepass:env STORE_PASSWORD | grep -E "Alias name:|SHA1:|SHA256:" || true
 
+      - name: Verify app/google-services.json exists
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            echo "::error::app/google-services.json is missing! Place it in app/google-services.json before building."
+            exit 1
+          fi
+          grep -q '"package_name": "com.aistudio.navinapp.gpscqa"' app/google-services.json || {
+            echo "::error::app/google-services.json does not contain com.aistudio.navinapp.gpscqa."
+            exit 1
+          }
+          echo "Verified app/google-services.json for com.aistudio.navinapp.gpscqa."
+
       - name: Build signed Release APK
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/upload-keystore.jks
           STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Verify Google Services resources were generated
+        run: |
+          GEN_XML="app/build/generated/res/processReleaseGoogleServices/values/values.xml"
+          if [ ! -f "$GEN_XML" ]; then
+            echo "::error::$GEN_XML was not generated! Ensure com.google.gms.google-services plugin is applied."
+            exit 1
+          fi
+          grep -q 'name="google_app_id"' "$GEN_XML" || {
+            echo "::error::google_app_id missing from $GEN_XML"
+            exit 1
+          }
+          grep -q 'name="project_id"' "$GEN_XML" || {
+            echo "::error::project_id missing from $GEN_XML"
+            exit 1
+          }
+          echo "Verified Google Services resources generated for release APK."
 
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v6

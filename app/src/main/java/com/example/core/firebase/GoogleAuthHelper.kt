@@ -37,6 +37,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import com.example.NavinApplication
 import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -141,6 +142,7 @@ object GoogleAuthHelper {
         val existing = currentUser()
         if (existing != null) return existing
         val activity = context.findActivity() ?: return null
+        if (!NavinApplication.ensureFirebaseInitialized(activity)) return null
         val clientId = webClientId(context)
         if (clientId.isBlank()) return null
 
@@ -155,7 +157,7 @@ object GoogleAuthHelper {
                 .addCredentialOption(googleIdOption)
                 .build()
             val result = credentialManager.getCredential(activity, request)
-            signInWithCredential(result.credential)
+            signInWithCredential(activity, result.credential)
         } catch (e: CancellationException) {
             throw e
         } catch (_: GetCredentialCancellationException) {
@@ -171,6 +173,15 @@ object GoogleAuthHelper {
     suspend fun signInWithGoogle(context: Context): AuthResult {
         val activity = context.findActivity()
             ?: return AuthResult.Error("No active screen found for Google Sign-In.")
+        if (!NavinApplication.ensureFirebaseInitialized(activity)) {
+            val missing = NavinApplication.missingGoogleServicesResources(activity)
+            val detail = if (missing.isNotEmpty()) {
+                "Firebase is not initialized in this APK. Missing Google Services resources: ${missing.joinToString(", ")}. Ensure app/google-services.json is committed in the app/ folder and rebuild."
+            } else {
+                "Firebase is not initialized in this APK. Verify app/google-services.json is processed by the com.google.gms.google-services plugin and rebuild."
+            }
+            return AuthResult.Error(detail)
+        }
         val clientId = webClientId(context)
         if (clientId.isBlank()) {
             return AuthResult.Error("Google Sign-In client ID is missing from configuration.")
@@ -183,7 +194,7 @@ object GoogleAuthHelper {
                 .addCredentialOption(option)
                 .build()
             val result = credentialManager.getCredential(activity, request)
-            val user = signInWithCredential(result.credential)
+            val user = signInWithCredential(activity, result.credential)
                 ?: return AuthResult.Error(formatAuthError(activity, "Invalid Google credential returned."))
             AuthResult.Success(user)
         } catch (e: CancellationException) {
@@ -207,7 +218,13 @@ object GoogleAuthHelper {
         }
     }
 
-    private suspend fun signInWithCredential(credential: androidx.credentials.Credential): FirebaseUser? {
+    private suspend fun signInWithCredential(
+        context: Context,
+        credential: androidx.credentials.Credential
+    ): FirebaseUser? {
+        if (!NavinApplication.ensureFirebaseInitialized(context)) {
+            throw IllegalStateException("Default FirebaseApp is not initialized. Check app/google-services.json processing.")
+        }
         if (credential is CustomCredential &&
             credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
         ) {

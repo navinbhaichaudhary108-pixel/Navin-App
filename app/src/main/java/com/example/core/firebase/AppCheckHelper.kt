@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.example.BuildConfig
+import com.example.NavinApplication
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.appCheck
@@ -23,8 +24,9 @@ private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 fun configureAppCheck(context: Context, intent: Intent? = null) {
     try {
         val appContext = context.applicationContext ?: context
-        if (FirebaseApp.getApps(appContext).isEmpty()) {
-            FirebaseApp.initializeApp(appContext)
+        if (!NavinApplication.ensureFirebaseInitialized(appContext)) {
+            Log.e(TAG, "Skipping App Check setup because default FirebaseApp is not initialized.")
+            return
         }
 
         if (BuildConfig.DEBUG) {
