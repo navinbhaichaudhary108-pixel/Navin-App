@@ -124,7 +124,16 @@ data class AppCopy(
     val studyHubSubtitle: String,
     val groupLearning: String,
     val groupPractice: String,
-    val groupPlanning: String
+    val groupPlanning: String,
+    val generateWithAiCta: String,
+    val signInToUseAiCta: String,
+    val generatingWithAiLabel: String,
+    val aiResponseTitle: String,
+    val aiModelUsedLabel: String,
+    val aiFallbackBadge: String,
+    val aiSourcesLabel: String,
+    val aiClearResponseLabel: String,
+    val enterPromptWarning: String
 )
 
 fun appCopyFor(language: AppLanguage): AppCopy = when (language) {
@@ -188,11 +197,11 @@ fun appCopyFor(language: AppLanguage): AppCopy = when (language) {
         difficultyLabel = "કઠિનતા સ્તર",
         modeLabel = "કાર્ય મોડ",
         countLabel = "લક્ષિત સંખ્યા",
-        validateConfigCta = "વિનંતી ચકાસો (API બાકી)",
-        sendQueryCta = "ડ્રાફ્ટ મોકલો",
+        validateConfigCta = "AI પાસેથી જવાબ મેળવો",
+        sendQueryCta = "AI પાસેથી જવાબ મેળવો",
         configValidatedPrefix = "સ્થાનિક ડ્રાફ્ટ ચકાસાયેલ",
         backendPendingTitle = "Google સાઇન-ઇન જરૂરી",
-        backendPendingBody = "અમે કોઈ નકલી AI પરિણામ બતાવતા નથી. લાઇવ AI અને સુરક્ષિત ડેટાબેઝ માટે Google થી સાઇન-ઇન કરો.",
+        backendPendingBody = "લાઈવ AI અને સુરક્ષિત ડેટાબેઝ માટે Google થી સાઈન-ઈન કરો.",
         outputSchemaTitle = "અપેક્ષિત આઉટપુટ સ્ટ્રક્ચર (સ્કીમા)",
         pipelineTitle = "એજન્ટ વર્કફ્લો પાઇપલાઇન",
         responsibilitiesTitle = "મુખ્ય જવાબદારીઓ",
@@ -247,7 +256,16 @@ fun appCopyFor(language: AppLanguage): AppCopy = when (language) {
         studyHubSubtitle = "નોટ્સ, પ્રેક્ટિસ, કરંટ અફેર્સ અને આયોજન",
         groupLearning = "અભ્યાસ અને નોટ્સ",
         groupPractice = "પ્રેક્ટિસ અને ટેસ્ટ",
-        groupPlanning = "આયોજન અને વિશ્લેષણ"
+        groupPlanning = "આયોજન અને વિશ્લેષણ",
+        generateWithAiCta = "AI પાસેથી જવાબ મેળવો",
+        signInToUseAiCta = "Google થી સાઈન-ઈન કરો",
+        generatingWithAiLabel = "AI જવાબ બનાવી રહ્યું છે...",
+        aiResponseTitle = "લાઈવ AI જવાબ",
+        aiModelUsedLabel = "મોડેલ",
+        aiFallbackBadge = "ફોલબેક",
+        aiSourcesLabel = "ચકાસાયેલ સ્રોતો",
+        aiClearResponseLabel = "સાફ કરો",
+        enterPromptWarning = "કૃપા કરીને પહેલા તમારો પ્રશ્ન અથવા વિષય લખો."
     )
     AppLanguage.HI -> AppCopy(
         appName = "Navin App",
@@ -309,11 +327,11 @@ fun appCopyFor(language: AppLanguage): AppCopy = when (language) {
         difficultyLabel = "कठिनाई स्तर",
         modeLabel = "कार्य मोड",
         countLabel = "लक्षित संख्या",
-        validateConfigCta = "अनुरोध जांचें (API प्रतीक्षित)",
-        sendQueryCta = "ड्राफ्ट भेजें",
+        validateConfigCta = "AI से उत्तर प्राप्त करें",
+        sendQueryCta = "AI से उत्तर प्राप्त करें",
         configValidatedPrefix = "स्थानीय ड्राफ्ट सत्यापित",
         backendPendingTitle = "Google साइन-इन आवश्यक",
-        backendPendingBody = "हम कोई नकली AI परिणाम नहीं दिखाते। लाइव AI और सुरक्षित डेटाबेस के लिए Google से साइन-इन करें।",
+        backendPendingBody = "लाइव AI और सुरक्षित डेटाबेस के लिए Google से साइन-इन करें।",
         outputSchemaTitle = "अपेक्षित आउटपुट संरचना (स्कीमा)",
         pipelineTitle = "एजेंट वर्कफ़्लो पाइपलाइन",
         responsibilitiesTitle = "मुख्य ज़िम्मेदारियां",
@@ -368,7 +386,16 @@ fun appCopyFor(language: AppLanguage): AppCopy = when (language) {
         studyHubSubtitle = "नोट्स, अभ्यास, करंट अफेयर्स और योजना",
         groupLearning = "अध्ययन और नोट्स",
         groupPractice = "अभ्यास और टेस्ट",
-        groupPlanning = "योजना और विश्लेषण"
+        groupPlanning = "योजना और विश्लेषण",
+        generateWithAiCta = "AI से उत्तर प्राप्त करें",
+        signInToUseAiCta = "Google से साइन-इन करें",
+        generatingWithAiLabel = "AI उत्तर तैयार कर रहा है...",
+        aiResponseTitle = "लाइव AI उत्तर",
+        aiModelUsedLabel = "मॉडल",
+        aiFallbackBadge = "फ़ॉलबैक",
+        aiSourcesLabel = "सत्यापित स्रोत",
+        aiClearResponseLabel = "हटाएं",
+        enterPromptWarning = "कृपया पहले अपना प्रश्न या विषय लिखें।"
     )
     AppLanguage.EN -> AppCopy(
         appName = "Navin App",
@@ -430,11 +457,11 @@ fun appCopyFor(language: AppLanguage): AppCopy = when (language) {
         difficultyLabel = "Difficulty Level",
         modeLabel = "Execution Mode",
         countLabel = "Target Count",
-        validateConfigCta = "Validate Request (API Pending)",
-        sendQueryCta = "Queue Draft",
+        validateConfigCta = "Generate with AI",
+        sendQueryCta = "Generate with AI",
         configValidatedPrefix = "Local draft validated",
         backendPendingTitle = "Google Sign-In Required",
-        backendPendingBody = "No simulated AI results are shown here. Sign in with Google to use live AI and cloud sync.",
+        backendPendingBody = "Sign in with Google to use live AI and secure cloud sync.",
         outputSchemaTitle = "Expected Output Schema",
         pipelineTitle = "Agent Workflow Pipeline",
         responsibilitiesTitle = "Core Responsibilities",
@@ -489,7 +516,16 @@ fun appCopyFor(language: AppLanguage): AppCopy = when (language) {
         studyHubSubtitle = "Notes, practice, current affairs & planning",
         groupLearning = "Learning & Notes",
         groupPractice = "Practice & Tests",
-        groupPlanning = "Planning & Analytics"
+        groupPlanning = "Planning & Analytics",
+        generateWithAiCta = "Generate with AI",
+        signInToUseAiCta = "Sign in with Google",
+        generatingWithAiLabel = "Generating live AI response...",
+        aiResponseTitle = "Live AI Response",
+        aiModelUsedLabel = "Model",
+        aiFallbackBadge = "fallback",
+        aiSourcesLabel = "Verified Sources",
+        aiClearResponseLabel = "Clear",
+        enterPromptWarning = "Please enter your question or topic first."
     )
 }
 

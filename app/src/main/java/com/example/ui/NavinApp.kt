@@ -435,7 +435,28 @@ fun NavinApp(viewModel: NavinViewModel) {
                                     onModeChange = { viewModel.updateAgentMode(agentId, it) },
                                     onDifficultyChange = { viewModel.updateAgentDifficulty(agentId, it) },
                                     onCountChange = { viewModel.updateAgentCount(agentId, it) },
-                                    onValidateDraft = { viewModel.validateAgentDraft(agentId) }
+                                    onRunSpecialistAgent = { modeLabel, difficultyLabel, requestedCount ->
+                                        val prompt = state.agentDrafts[agentId]?.prompt.orEmpty()
+                                        orchestratorViewModel.runSpecialistAgent(
+                                            agentId = agentId,
+                                            prompt = prompt,
+                                            examTrack = state.examTrack,
+                                            modeLabel = modeLabel,
+                                            difficultyLabel = difficultyLabel,
+                                            requestedCount = requestedCount,
+                                            appDefaultLanguage = state.language,
+                                            preferredModelId = state.selectedModel.id,
+                                            emptyPromptMessage = copy.enterPromptWarning,
+                                            signInRequiredMessage = copy.backendPendingBody
+                                        )
+                                    },
+                                    onClearSpecialistResult = {
+                                        orchestratorViewModel.clearSpecialistResult(agentId)
+                                    },
+                                    onNavigateToSignIn = { promptMsg ->
+                                        orchestratorViewModel.setSignInPrompt(promptMsg)
+                                        navigateToTab(ROUTE_PROFILE)
+                                    }
                                 )
                             }
                         }

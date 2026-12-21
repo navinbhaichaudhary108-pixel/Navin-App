@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.core.firebase.GoogleAuthHelper
 import com.example.core.localization.AppLanguage
+import com.example.core.model.AgentId
 import com.example.core.model.ExamTrack
 import com.example.core.specialists.GeminiSearchClient
 import com.example.core.specialists.SpecialistsRepository
@@ -20,10 +21,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+data class SpecialistExecutionUiState(
+    val isLoading: Boolean = false,
+    val result: DirectAgentResult? = null,
+    val errorMessage: String? = null
+)
+
 data class OrchestratorUiState(
     val user: FirebaseUser? = null,
     val isAuthLoading: Boolean = false,
     val authError: String? = null,
+    val signInPrompt: String? = null,
     val activeSessionId: String = newSessionId(),
     val activeSessionTitle: String = "",
     val languagePreference: LanguagePreference = LanguagePreference.AUTO,
@@ -36,6 +44,7 @@ data class OrchestratorUiState(
     val lastFallbackUsed: Boolean = false,
     val messages: List<ChatTurn> = emptyList(),
     val savedSessions: List<AgentSessionDoc> = emptyList(),
+    val specialistStates: Map<AgentId, SpecialistExecutionUiState> = emptyMap(),
     val errorMessage: String? = null,
     val showHistorySheet: Boolean = false,
     val isListeningVoice: Boolean = false,
@@ -92,6 +101,7 @@ class OrchestratorViewModel(
                 user = user,
                 isAuthLoading = false,
                 authError = null,
+                signInPrompt = null,
                 errorMessage = null
             )
         }
@@ -100,6 +110,10 @@ class OrchestratorViewModel(
 
     fun onAuthError(message: String?) {
         _uiState.update { it.copy(isAuthLoading = false, authError = message) }
+    }
+
+    fun setSignInPrompt(message: String?) {
+        _uiState.update { it.copy(signInPrompt = message) }
     }
 
     fun signOut(context: Context) {
@@ -294,6 +308,101 @@ class OrchestratorViewModel(
                     it.copy(
                         isExecuting = false,
                         errorMessage = e.message ?: "Orchestrator execution failed."
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearSpecialistResult(agentId: AgentId) {
+        _uiState.update { state ->
+            state.copy(specialistStates = state.specialistStates - agentId)
+        }
+    }
+
+    fun runSpecialistAgent(
+        agentId: AgentId,
+        prompt: String,
+        examTrack: ExamTrack,
+        modeLabel: String,
+        difficultyLabel: String,
+        requestedCount: Int?,
+        appDefaultLanguage: AppLanguage,
+        preferredModelId: String,
+        emptyPromptMessage: String,
+        signInRequiredMessage: String
+    ) {
+        val trimmed = prompt.trim()
+        if (trimmed.isEmpty()) {
+            _uiState.update { state ->
+                state.copy(
+                    specialistStates = state.specialistStates + (
+                        agentId to SpecialistExecutionUiState(errorMessage = emptyPromptMessage)
+                    )
+                )
+            }
+            return
+        }
+        val uid = _uiState.value.user?.uid
+        if (uid.isNullOrBlank()) {
+            _uiState.update { state ->
+                state.copy(
+                    signInPrompt = signInRequiredMessage,
+                    specialistStates = state.specialistStates + (
+                        agentId to SpecialistExecutionUiState(errorMessage = signInRequiredMessage)
+                    )
+                )
+            }
+            return
+        }
+        if (_uiState.value.specialistStates[agentId]?.isLoading == true) return
+
+        _uiState.update { state ->
+            state.copy(
+                specialistStates = state.specialistStates + (
+                    agentId to SpecialistExecutionUiState(isLoading = true)
+                )
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                val res = engine.executeDirectAgent(
+                    userId = uid,
+                    agentId = agentId,
+                    query = trimmed,
+                    examTrack = examTrack,
+                    modeLabel = modeLabel,
+                    difficultyLabel = difficultyLabel,
+                    requestedCount = requestedCount,
+                    appDefaultLanguage = appDefaultLanguage,
+                    preferredModelId = preferredModelId
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        specialistStates = state.specialistStates + (
+                            agentId to if (res.success) {
+                                SpecialistExecutionUiState(isLoading = false, result = res)
+                            } else {
+                                SpecialistExecutionUiState(
+                                    isLoading = false,
+                                    errorMessage = res.errorMessage ?: "AI request failed."
+                                )
+                            }
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { state ->
+                    state.copy(
+                        specialistStates = state.specialistStates + (
+                            agentId to SpecialistExecutionUiState(
+                                isLoading = false,
+                                errorMessage = e.localizedMessage ?: "AI execution failed."
+                            )
+                        )
                     )
                 }
             }

@@ -21,18 +21,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -42,6 +46,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +74,7 @@ import com.example.core.orchestrator.AgentRegistry
 import com.example.core.orchestrator.AgentSessionDoc
 import com.example.core.orchestrator.LanguagePreference
 import com.example.core.orchestrator.OrchestratorUiState
+import com.example.core.orchestrator.SpecialistExecutionUiState
 import com.example.ui.components.NavinDetailTopBar
 import com.example.ui.components.OrchestratorAssistantPanel
 import com.example.ui.components.Phase1HonestyBanner
@@ -102,12 +108,16 @@ fun AgentWorkspaceScreen(
     onModeChange: (Int) -> Unit,
     onDifficultyChange: (Int) -> Unit,
     onCountChange: (Int) -> Unit,
-    onValidateDraft: () -> Unit
+    onRunSpecialistAgent: (modeLabel: String, difficultyLabel: String, requestedCount: Int?) -> Unit,
+    onClearSpecialistResult: () -> Unit,
+    onNavigateToSignIn: (promptMessage: String) -> Unit
 ) {
     val copy = appCopyFor(state.language)
     val agentCopy = agentCopyFor(agentId, state.language)
     val linkedModuleCopy = moduleCopyFor(agentId.linkedModule, state.language)
     val draft = state.agentDrafts[agentId] ?: AgentDraft()
+    val specialistUi = orchState.specialistStates[agentId] ?: SpecialistExecutionUiState()
+    val isSignedIn = orchState.user != null
     val navinColors = NavinTheme.colors
 
     Column(
@@ -229,7 +239,7 @@ fun AgentWorkspaceScreen(
                                         color = navinColors.goldAccent.copy(alpha = 0.22f)
                                     ) {
                                         Text(
-                                            text = state.selectedModel.label,
+                                            text = state.selectedModel.id,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = navinColors.goldAccent,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -455,8 +465,47 @@ fun AgentWorkspaceScreen(
                                 }
                             }
 
+                            val selectedMode = agentCopy.modes.getOrElse(draft.selectedOptionIndex) { "" }
+                            val selectedDifficulty = copy.difficultyOptions.getOrElse(draft.selectedDifficultyIndex) { "" }
+                            val showCount = agentId == AgentId.MCQ_GENERATION || agentId == AgentId.MOCK_TEST || agentId == AgentId.STUDY_PLANNER
+                            val targetCount = if (showCount) draft.selectedCount else null
+
+                            if (!isSignedIn) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = navinColors.pendingBg,
+                                    border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.5f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Security,
+                                            contentDescription = null,
+                                            tint = navinColors.pendingText,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = copy.backendPendingBody,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = navinColors.pendingText
+                                        )
+                                    }
+                                }
+                            }
+
                             Button(
-                                onClick = onValidateDraft,
+                                onClick = {
+                                    if (!isSignedIn) {
+                                        onNavigateToSignIn(copy.backendPendingBody)
+                                    } else if (!specialistUi.isLoading) {
+                                        onRunSpecialistAgent(selectedMode, selectedDifficulty, targetCount)
+                                    }
+                                },
+                                enabled = !specialistUi.isLoading,
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
@@ -467,42 +516,170 @@ fun AgentWorkspaceScreen(
                                     .height(48.dp)
                                     .testTag("agent_validate_button_${agentId.routeKey}")
                             ) {
-                                Icon(Icons.Rounded.Verified, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (agentId.isOrchestrator) copy.sendQueryCta else copy.validateConfigCta,
-                                    style = MaterialTheme.typography.labelLarge
-                                )
+                                when {
+                                    specialistUi.isLoading -> {
+                                        CircularProgressIndicator(
+                                            strokeWidth = 2.dp,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(copy.generatingWithAiLabel, style = MaterialTheme.typography.labelLarge)
+                                    }
+                                    !isSignedIn -> {
+                                        Icon(Icons.Rounded.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(copy.signInToUseAiCta, style = MaterialTheme.typography.labelLarge)
+                                    }
+                                    else -> {
+                                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(copy.generateWithAiCta, style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
                             }
 
-                            if (draft.lastValidatedAt != null) {
+                            specialistUi.errorMessage?.let { err ->
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = navinColors.pendingBg,
-                                    border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.5f)),
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Security,
-                                                contentDescription = null,
-                                                tint = navinColors.pendingText,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ErrorOutline,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        SelectionContainer {
                                             Text(
-                                                text = "${copy.configValidatedPrefix} (${draft.lastValidatedAt})",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = navinColors.pendingText
+                                                text = err,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onErrorContainer
                                             )
                                         }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = copy.backendPendingBody,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
-                                        )
+                                    }
+                                }
+                            }
+
+                            specialistUi.result?.let { res ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.65f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("agent_ai_result_${agentId.routeKey}")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = copy.aiResponseTitle,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            TextButton(
+                                                onClick = onClearSpecialistResult,
+                                                modifier = Modifier.height(48.dp)
+                                            ) {
+                                                Text(copy.aiClearResponseLabel)
+                                            }
+                                        }
+                                        if (res.modelUsed.isNotBlank()) {
+                                            val modelBadge = buildString {
+                                                append("${copy.aiModelUsedLabel}: ${res.modelUsed}")
+                                                if (res.fallbackUsed) append(" (${copy.aiFallbackBadge})")
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = navinColors.goldContainer
+                                            ) {
+                                                Text(
+                                                    text = modelBadge,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = navinColors.onGoldContainer,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                                )
+                                            }
+                                        }
+                                        SelectionContainer {
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                if (res.summary.isNotBlank()) {
+                                                    Text(
+                                                        text = res.summary,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                }
+                                                if (res.body.isNotBlank()) {
+                                                    Text(
+                                                        text = res.body,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                }
+                                                if (res.mcqs.isNotEmpty()) {
+                                                    res.mcqs.forEachIndexed { idx, q ->
+                                                        Surface(
+                                                            shape = RoundedCornerShape(10.dp),
+                                                            color = MaterialTheme.colorScheme.surface,
+                                                            modifier = Modifier.fillMaxWidth()
+                                                        ) {
+                                                            Column(
+                                                                modifier = Modifier.padding(10.dp),
+                                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = "Q${idx + 1}. ${q.question}",
+                                                                    style = MaterialTheme.typography.bodyMedium,
+                                                                    color = MaterialTheme.colorScheme.onSurface
+                                                                )
+                                                                q.options.forEachIndexed { optIdx, opt ->
+                                                                    val letter = ('A' + optIdx)
+                                                                    Text(
+                                                                        text = "$letter) $opt",
+                                                                        style = MaterialTheme.typography.bodySmall,
+                                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                    )
+                                                                }
+                                                                Text(
+                                                                    text = "Ans: ${q.correctOption} — ${q.explanation}",
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MaterialTheme.colorScheme.primary
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                if (res.sources.isNotEmpty()) {
+                                                    Text(
+                                                        text = copy.aiSourcesLabel,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = navinColors.goldAccentStrong
+                                                    )
+                                                    res.sources.forEach { src ->
+                                                        Text(
+                                                            text = "• $src",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

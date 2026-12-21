@@ -1,6 +1,7 @@
 package com.example.core.orchestrator
 
 import com.example.core.localization.AppLanguage
+import com.example.core.model.AgentId
 import com.example.core.model.ExamTrack
 import com.example.core.specialists.CurrentAffairsAgent
 import com.example.core.specialists.GroundedSearchGateway
@@ -44,6 +45,19 @@ data class OrchestratorExecutionResult(
     val fallbackUsed: Boolean,
     val totalDurationMs: Long,
     val status: String, // "success" | "partial" | "failed" | "needs_clarification"
+    val errorMessage: String? = null
+)
+
+data class DirectAgentResult(
+    val agentId: AgentId,
+    val success: Boolean,
+    val summary: String,
+    val body: String,
+    val mcqs: List<GeneratedMcqItem> = emptyList(),
+    val sources: List<String> = emptyList(),
+    val modelUsed: String = "",
+    val fallbackUsed: Boolean = false,
+    val durationMs: Long = 0L,
     val errorMessage: String? = null
 )
 
@@ -318,6 +332,99 @@ class OrchestratorEngine(
             status = overallStatus,
             errorMessage = errorSummary.ifBlank { null }
         )
+    }
+
+    /**
+     * Executes a single specialist agent workspace directly using the real live
+     * Firebase AI Logic / Google Search / Firestore domain engine.
+     * Never returns simulated or mock responses.
+     */
+    suspend fun executeDirectAgent(
+        userId: String,
+        agentId: AgentId,
+        query: String,
+        examTrack: ExamTrack,
+        modeLabel: String,
+        difficultyLabel: String,
+        requestedCount: Int?,
+        appDefaultLanguage: AppLanguage,
+        preferredModelId: String
+    ): DirectAgentResult {
+        val spec = AgentRegistry.getByAppAgentId(agentId)
+            ?: return DirectAgentResult(
+                agentId = agentId,
+                success = false,
+                summary = "",
+                body = "",
+                errorMessage = "Agent specification not found for ${agentId.name}."
+            )
+        val composedQuery = buildString {
+            append(query.trim())
+            if (modeLabel.isNotBlank()) append("\nMode: $modeLabel")
+            if (difficultyLabel.isNotBlank()) append("\nDifficulty: $difficultyLabel")
+            if (requestedCount != null && requestedCount > 0) append("\nTarget Count: $requestedCount")
+        }
+        val langResolution = LanguageDetector.resolve(
+            text = query,
+            manualPreference = LanguagePreference.AUTO,
+            appDefaultLanguage = appDefaultLanguage
+        )
+        val classified = IntentClassifier.classify(
+            query = query,
+            currentExamTrack = examTrack,
+            languagePreference = LanguagePreference.AUTO,
+            appDefaultLanguage = appDefaultLanguage
+        )
+        val plan = RoutingPlan(
+            intent = classified.intent,
+            selectedAgentIds = listOf(spec.id),
+            executionMode = ExecutionMode.SEQUENTIAL,
+            detectedExamTrack = examTrack,
+            detectedSubject = classified.detectedSubject,
+            requestedCount = requestedCount,
+            languageResolution = langResolution,
+            reasoning = "Direct invocation from ${spec.name} workspace",
+            needsClarification = false
+        )
+        val memoryContext = runCatching { persistence?.loadRecentMemory(userId).orEmpty() }.getOrDefault(emptyList())
+        val outcome = executeSingleAgentWithRetry(
+            userId = userId,
+            spec = spec,
+            query = composedQuery,
+            plan = plan,
+            priorContext = "",
+            memoryContext = memoryContext,
+            history = emptyList(),
+            preferredModelId = preferredModelId
+        )
+        return when (outcome) {
+            is AgentCallOutcome.Success -> DirectAgentResult(
+                agentId = agentId,
+                success = true,
+                summary = outcome.summary,
+                body = outcome.body,
+                mcqs = outcome.mcqs,
+                sources = outcome.sources,
+                modelUsed = outcome.modelUsed,
+                fallbackUsed = outcome.fallbackUsed,
+                durationMs = outcome.durationMs
+            )
+            is AgentCallOutcome.Failure -> DirectAgentResult(
+                agentId = agentId,
+                success = false,
+                summary = "",
+                body = "",
+                durationMs = outcome.durationMs,
+                errorMessage = outcome.errorMessage
+            )
+            is AgentCallOutcome.NotConnected -> DirectAgentResult(
+                agentId = agentId,
+                success = false,
+                summary = "",
+                body = "",
+                errorMessage = outcome.reason
+            )
+        }
     }
 
     private suspend fun finalizeTaskSnapshot(

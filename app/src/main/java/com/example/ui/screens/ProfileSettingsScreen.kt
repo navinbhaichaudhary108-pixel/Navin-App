@@ -182,6 +182,21 @@ fun ProfileSettingsScreen(
                             )
                             val signedUser = orchState.user
                             if (signedUser == null) {
+                                orchState.signInPrompt?.let { promptMsg ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = navinColors.pendingBg,
+                                        border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.6f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = promptMsg,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = navinColors.pendingText,
+                                            modifier = Modifier.padding(12.dp)
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = "Sign in with Google to save Chief Orchestrator sessions, task logs, and study memory securely.",
                                     style = MaterialTheme.typography.bodySmall,
