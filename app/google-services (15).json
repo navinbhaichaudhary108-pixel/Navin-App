@@ -1,0 +1,100 @@
+{
+  "project_info": {
+    "project_number": "148005586886",
+    "project_id": "gen-lang-client-0723610240",
+    "storage_bucket": "gen-lang-client-0723610240.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:148005586886:android:adf8d876acba03de8454c7",
+        "android_client_info": {
+          "package_name": "com.aistudio.navinapp.gpscqa"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "148005586886-4ei5gqu1eeu8iabprmo7h7c136bj4o5a.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.navinapp.gpscqa",
+            "certificate_hash": "a139255a0c6cc60bb5884bb1c356d926e53eb571"
+          }
+        },
+        {
+          "client_id": "148005586886-f7u68d4n46v66cag0fv8n02f57g5c062.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.navinapp.gpscqa",
+            "certificate_hash": "ce7227535b683e04296a826f3619dffba720e0c3"
+          }
+        },
+        {
+          "client_id": "148005586886-mh0lm8gq34n9gk27ni28212vdnecs5nn.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.navinapp.gpscqa",
+            "certificate_hash": "5d95a8f61033406cc336263fd96bfead26b5f530"
+          }
+        },
+        {
+          "client_id": "148005586886-m79gsrqebp71rki9vcngsfcu7gl9242e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDCClFc9nZfUULPn1KJ6iwabYh0t6PLUmY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "148005586886-m79gsrqebp71rki9vcngsfcu7gl9242e.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:148005586886:android:572d2be77b4ccef38454c7",
+        "android_client_info": {
+          "package_name": "com.aistudio.ranesarigaam.vkmqrx"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "148005586886-s0mv6npa5mfv4cr0vh5mdje4mti1llt6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.ranesarigaam.vkmqrx",
+            "certificate_hash": "5ee211ab707bee7651e1cc9b6c91cc305bf0e444"
+          }
+        },
+        {
+          "client_id": "148005586886-m79gsrqebp71rki9vcngsfcu7gl9242e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDCClFc9nZfUULPn1KJ6iwabYh0t6PLUmY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "148005586886-m79gsrqebp71rki9vcngsfcu7gl9242e.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
