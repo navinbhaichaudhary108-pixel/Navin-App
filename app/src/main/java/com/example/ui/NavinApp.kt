@@ -120,9 +120,8 @@ fun NavinApp(viewModel: NavinViewModel) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_HOME
 
-    LaunchedEffect(Unit) {
-        orchestratorViewModel.trySilentSignIn(context)
-    }
+    // Existing authenticated sessions are restored via GoogleAuthHelper.currentUser() in OrchestratorViewModel.init.
+    // Avoid launching CredentialManager automatically on cold start so launch stays instant and crash-free.
 
     LaunchedEffect(orchState.user?.uid, state.examTrack) {
         specialistsViewModel.syncUser(orchState.user?.uid, state.examTrack, state.language)
