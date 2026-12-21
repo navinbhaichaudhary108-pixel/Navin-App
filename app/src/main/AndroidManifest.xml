@@ -32,6 +32,12 @@
         <receiver
             android:name=".core.recall.RecallReminderReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".core.todo.TodoReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".core.life.LifeReminderReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

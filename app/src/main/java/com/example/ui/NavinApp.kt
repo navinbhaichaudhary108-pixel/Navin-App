@@ -15,16 +15,26 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,7 +54,10 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -62,6 +75,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.core.firebase.AuthResult
+import com.example.core.life.AppMode
+import com.example.core.life.FinanceTxType
+import com.example.core.life.LifeViewModel
+import com.example.core.life.VoiceCaptureAction
 import com.example.core.localization.appCopyFor
 import com.example.core.localization.moduleCopyFor
 import com.example.core.model.AgentId
@@ -69,21 +86,38 @@ import com.example.core.model.AppTab
 import com.example.core.model.DashboardModuleId
 import com.example.core.orchestrator.OrchestratorViewModel
 import com.example.core.recall.RecallScheduler
+import com.example.core.recall.RecallTab
 import com.example.core.recall.RecallViewModel
 import com.example.core.specialists.SpecialistsViewModel
+import com.example.core.todo.TodoEnergyLevel
+import com.example.core.todo.TodoHorizon
+import com.example.core.todo.TodoPriority
+import com.example.core.todo.TodoRepeatRule
+import com.example.core.todo.TodoTimeSlot
+import com.example.core.todo.TodoViewModel
 import com.example.core.viewmodel.NavinViewModel
 import com.example.ui.components.LanguagePickerSheet
 import com.example.ui.components.NotificationsSheet
 import com.example.ui.components.ThemePickerSheet
 import com.example.ui.components.moduleIcon
+import com.example.ui.life.VoiceCaptureDialog
+import com.example.ui.life.lifeCopyFor
 import com.example.ui.screens.AgentWorkspaceScreen
 import com.example.ui.screens.AgentsHubScreen
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.DutyLogScreen
+import com.example.ui.screens.FinanceScreen
+import com.example.ui.screens.LifeCalendarScreen
+import com.example.ui.screens.LifeDashboardScreen
 import com.example.ui.screens.ModuleDetailScreen
 import com.example.ui.screens.PracticeHubScreen
 import com.example.ui.screens.ProfileSettingsScreen
 import com.example.ui.screens.SmartRecallScreen
 import com.example.ui.screens.SyllabusScreen
+import com.example.ui.screens.TodoScreen
+import com.example.ui.screens.VaultScreen
+import com.example.ui.screens.VehicleScreen
+import com.example.ui.screens.WellnessScreen
 import com.example.ui.theme.NavinTheme
 import kotlinx.coroutines.launch
 
@@ -95,6 +129,14 @@ private const val ROUTE_PROFILE = "profile"
 private const val ROUTE_MODULE = "module/{moduleKey}"
 private const val ROUTE_AGENT = "agent/{agentKey}"
 private const val ROUTE_RECALL = "recall"
+private const val ROUTE_TODO = "todo"
+private const val ROUTE_LIFE_HOME = "life_home"
+private const val ROUTE_WELLNESS = "life_wellness"
+private const val ROUTE_FINANCE = "life_finance"
+private const val ROUTE_VEHICLE = "life_vehicle"
+private const val ROUTE_DUTY = "life_duty"
+private const val ROUTE_CALENDAR = "life_calendar"
+private const val ROUTE_VAULT = "life_vault"
 
 private data class NavTabSpec(
     val tab: AppTab,
@@ -116,11 +158,22 @@ fun NavinApp(viewModel: NavinViewModel) {
     val recallViewModel: RecallViewModel = viewModel(
         factory = RecallViewModel.Factory(context)
     )
+    val todoViewModel: TodoViewModel = viewModel(
+        factory = TodoViewModel.Factory(context)
+    )
+    val lifeViewModel: LifeViewModel = viewModel(
+        factory = LifeViewModel.Factory(context)
+    )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val orchState by orchestratorViewModel.uiState.collectAsStateWithLifecycle()
     val specState by specialistsViewModel.uiState.collectAsStateWithLifecycle()
     val recallState by recallViewModel.uiState.collectAsStateWithLifecycle()
+    val todoState by todoViewModel.uiState.collectAsStateWithLifecycle()
+    val lifeState by lifeViewModel.uiState.collectAsStateWithLifecycle()
+    var showVoiceDialog by remember { mutableStateOf(false) }
+
     val copy = appCopyFor(state.language)
+    val lifeCopy = lifeCopyFor(state.language)
     val navinColors = NavinTheme.colors
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -128,15 +181,14 @@ fun NavinApp(viewModel: NavinViewModel) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_HOME
 
-    // Existing authenticated sessions are restored via GoogleAuthHelper.currentUser() in OrchestratorViewModel.init.
-    // Avoid launching CredentialManager automatically on cold start so launch stays instant and crash-free.
-
     LaunchedEffect(orchState.user?.uid, state.examTrack) {
         specialistsViewModel.syncUser(orchState.user?.uid, state.examTrack, state.language)
     }
 
     LaunchedEffect(orchState.user?.uid) {
         recallViewModel.syncWithCloud(orchState.user?.uid)
+        todoViewModel.syncWithCloud(orchState.user?.uid)
+        lifeViewModel.syncWithCloud(orchState.user?.uid)
     }
 
     fun handleAuthResult(result: AuthResult) {
@@ -147,17 +199,6 @@ fun NavinApp(viewModel: NavinViewModel) {
         }
     }
 
-    // Exact 5-tab mobile bottom navigation: Home, AI Hub, Practice, Syllabus, Profile
-    val tabs = listOf(
-        NavTabSpec(AppTab.HOME, ROUTE_HOME, copy.navHome, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
-        NavTabSpec(AppTab.AI_HUB, ROUTE_AI_HUB, copy.navAiHub, Icons.Rounded.Hub, Icons.Outlined.Hub),
-        NavTabSpec(AppTab.PRACTICE, ROUTE_PRACTICE, copy.navPractice, Icons.Rounded.Quiz, Icons.Outlined.Quiz),
-        NavTabSpec(AppTab.SYLLABUS, ROUTE_SYLLABUS, copy.navSyllabus, Icons.Rounded.Checklist, Icons.Outlined.Checklist),
-        NavTabSpec(AppTab.PROFILE, ROUTE_PROFILE, copy.navProfile, Icons.Rounded.Person, Icons.Outlined.Person)
-    )
-
-    val showChrome = currentRoute in setOf(ROUTE_HOME, ROUTE_AI_HUB, ROUTE_PRACTICE, ROUTE_SYLLABUS, ROUTE_PROFILE)
-
     fun navigateToTab(route: String) {
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -165,6 +206,34 @@ fun NavinApp(viewModel: NavinViewModel) {
             restoreState = true
         }
     }
+
+    fun switchMode(nextMode: AppMode) {
+        lifeViewModel.setAppMode(nextMode)
+        val dest = if (nextMode == AppMode.LIFE) ROUTE_LIFE_HOME else ROUTE_HOME
+        navigateToTab(dest)
+    }
+
+    // Mode-adaptive 5-tab mobile bottom navigation bar
+    val studyTabs = listOf(
+        NavTabSpec(AppTab.HOME, ROUTE_HOME, copy.navHome, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
+        NavTabSpec(AppTab.AI_HUB, ROUTE_AI_HUB, copy.navAiHub, Icons.Rounded.Hub, Icons.Outlined.Hub),
+        NavTabSpec(AppTab.PRACTICE, ROUTE_PRACTICE, copy.navPractice, Icons.Rounded.Quiz, Icons.Outlined.Quiz),
+        NavTabSpec(AppTab.SYLLABUS, ROUTE_SYLLABUS, copy.navSyllabus, Icons.Rounded.Checklist, Icons.Outlined.Checklist),
+        NavTabSpec(AppTab.PROFILE, ROUTE_PROFILE, copy.navProfile, Icons.Rounded.Person, Icons.Outlined.Person)
+    )
+    val lifeTabs = listOf(
+        NavTabSpec(AppTab.HOME, ROUTE_LIFE_HOME, lifeCopy.navLifeHome, Icons.Rounded.WbSunny, Icons.Outlined.WbSunny),
+        NavTabSpec(AppTab.AI_HUB, ROUTE_TODO, lifeCopy.navTasks, Icons.Rounded.TaskAlt, Icons.Outlined.TaskAlt),
+        NavTabSpec(AppTab.PRACTICE, ROUTE_WELLNESS, lifeCopy.navWellness, Icons.Rounded.Favorite, Icons.Outlined.FavoriteBorder),
+        NavTabSpec(AppTab.SYLLABUS, ROUTE_FINANCE, lifeCopy.navFinance, Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
+        NavTabSpec(AppTab.PROFILE, ROUTE_CALENDAR, lifeCopy.navMore, Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth)
+    )
+    val tabs = if (lifeState.appMode == AppMode.LIFE) lifeTabs else studyTabs
+
+    val showChrome = currentRoute in setOf(
+        ROUTE_HOME, ROUTE_AI_HUB, ROUTE_PRACTICE, ROUTE_SYLLABUS, ROUTE_PROFILE,
+        ROUTE_LIFE_HOME, ROUTE_WELLNESS, ROUTE_FINANCE, ROUTE_CALENDAR
+    )
 
     fun openModule(id: DashboardModuleId) {
         when (id) {
@@ -328,6 +397,11 @@ fun NavinApp(viewModel: NavinViewModel) {
                                 val todayEpoch = RecallScheduler.todayEpochDay()
                                 val dueCount = recallState.items.count { it.nextDueEpochDay <= todayEpoch }
                                 val countdownBadge = RecallScheduler.formatCountdownBadge(recallState.config.examDateEpochDay, todayEpoch)
+                                val todayTodos = todoState.items.filter {
+                                    it.horizonEnum == TodoHorizon.DAILY && it.dueDateEpochDay == todayEpoch
+                                }
+                                val todoCompletedToday = todayTodos.count { it.isCompleted }
+                                val todoTopThreeCount = todayTodos.count { it.isTopThree }
                                 DashboardScreen(
                                     state = state,
                                     onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) },
@@ -342,7 +416,106 @@ fun NavinApp(viewModel: NavinViewModel) {
                                     onOpenSmartRecall = { navController.navigate(ROUTE_RECALL) },
                                     recallDueCount = dueCount,
                                     recallStreakDays = recallState.streakDays,
-                                    recallCountdownBadge = countdownBadge
+                                    recallCountdownBadge = countdownBadge,
+                                    onOpenTodo = { navController.navigate(ROUTE_TODO) },
+                                    todoCompletedToday = todoCompletedToday,
+                                    todoTotalToday = todayTodos.size,
+                                    todoTopThreeCount = todoTopThreeCount,
+                                    todoStreakDays = todoState.streakDays,
+                                    currentMode = lifeState.appMode,
+                                    onSwitchMode = ::switchMode
+                                )
+                            }
+                            composable(ROUTE_LIFE_HOME) {
+                                val todayEpoch = RecallScheduler.todayEpochDay()
+                                val topThreeToday = todoState.items.filter {
+                                    it.horizonEnum == TodoHorizon.DAILY && it.dueDateEpochDay == todayEpoch && it.isTopThree
+                                }
+                                val (curY, curM) = RecallScheduler.epochDayYearMonth(todayEpoch)
+                                val monthTodos = todoState.items.filter {
+                                    val (y, m) = RecallScheduler.epochDayYearMonth(it.dueDateEpochDay)
+                                    y == curY && m == curM
+                                }
+                                val studyMinutesTotal = recallState.sessions
+                                    .filter { !it.isBreak }
+                                    .sumOf { it.durationSeconds / 60 }
+                                LifeDashboardScreen(
+                                    lifeState = lifeState,
+                                    lifeViewModel = lifeViewModel,
+                                    language = state.language,
+                                    topThreeToday = topThreeToday,
+                                    tasksCompletedMonth = monthTodos.count { it.isCompleted },
+                                    tasksTotalMonth = monthTodos.size,
+                                    studyMinutesTotal = studyMinutesTotal,
+                                    onSwitchMode = ::switchMode,
+                                    onOpenTodo = { navController.navigate(ROUTE_TODO) },
+                                    onOpenWellness = { navController.navigate(ROUTE_WELLNESS) },
+                                    onOpenFinance = { navController.navigate(ROUTE_FINANCE) },
+                                    onOpenVehicle = { navController.navigate(ROUTE_VEHICLE) },
+                                    onOpenDutyLog = { navController.navigate(ROUTE_DUTY) },
+                                    onOpenCalendar = { navController.navigate(ROUTE_CALENDAR) },
+                                    onOpenVault = { navController.navigate(ROUTE_VAULT) },
+                                    onOpenFocus = {
+                                        recallViewModel.selectTab(RecallTab.FOCUS)
+                                        navController.navigate(ROUTE_RECALL)
+                                    },
+                                    onOpenVoiceCapture = { showVoiceDialog = true }
+                                )
+                            }
+                            composable(ROUTE_WELLNESS) {
+                                WellnessScreen(
+                                    lifeState = lifeState,
+                                    lifeViewModel = lifeViewModel,
+                                    language = state.language,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) }
+                                )
+                            }
+                            composable(ROUTE_FINANCE) {
+                                FinanceScreen(
+                                    lifeState = lifeState,
+                                    lifeViewModel = lifeViewModel,
+                                    language = state.language,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) }
+                                )
+                            }
+                            composable(ROUTE_VEHICLE) {
+                                VehicleScreen(
+                                    lifeState = lifeState,
+                                    lifeViewModel = lifeViewModel,
+                                    language = state.language,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) }
+                                )
+                            }
+                            composable(ROUTE_DUTY) {
+                                DutyLogScreen(
+                                    lifeState = lifeState,
+                                    lifeViewModel = lifeViewModel,
+                                    language = state.language,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) }
+                                )
+                            }
+                            composable(ROUTE_CALENDAR) {
+                                LifeCalendarScreen(
+                                    lifeState = lifeState,
+                                    lifeViewModel = lifeViewModel,
+                                    recallItems = recallState.items,
+                                    examDateEpochDay = recallState.config.examDateEpochDay,
+                                    language = state.language,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) }
+                                )
+                            }
+                            composable(ROUTE_VAULT) {
+                                VaultScreen(
+                                    lifeState = lifeState,
+                                    lifeViewModel = lifeViewModel,
+                                    language = state.language,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) }
                                 )
                             }
                             composable(ROUTE_AI_HUB) {
@@ -418,6 +591,46 @@ fun NavinApp(viewModel: NavinViewModel) {
                                     onNavigateToSignIn = { promptMsg ->
                                         orchestratorViewModel.setSignInPrompt(promptMsg)
                                         navigateToTab(ROUTE_PROFILE)
+                                    }
+                                )
+                            }
+                            composable(ROUTE_TODO) {
+                                val todayEpoch = RecallScheduler.todayEpochDay()
+                                val countdownBadge = RecallScheduler.formatCountdownBadge(recallState.config.examDateEpochDay, todayEpoch)
+                                TodoScreen(
+                                    todoState = todoState,
+                                    todoViewModel = todoViewModel,
+                                    userId = orchState.user?.uid,
+                                    examTrack = state.examTrack,
+                                    language = state.language,
+                                    preferredModelId = state.selectedModel.id,
+                                    examCountdownBadge = countdownBadge,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) },
+                                    onNavigateToSignIn = { promptMsg ->
+                                        orchestratorViewModel.setSignInPrompt(promptMsg)
+                                        navigateToTab(ROUTE_PROFILE)
+                                    },
+                                    onStartFocusForTask = { item ->
+                                        recallViewModel.startFocusForTask(
+                                            todoId = item.id,
+                                            title = item.title,
+                                            subject = item.subjectTag,
+                                            category = item.category,
+                                            estimatedMinutes = item.estimatedMinutes
+                                        )
+                                        navController.navigate(ROUTE_RECALL)
+                                    },
+                                    onAddToSmartRecall = { item ->
+                                        recallViewModel.addTopic(
+                                            subject = item.subjectTag,
+                                            title = item.title,
+                                            pagesCount = 0,
+                                            estimatedMinutes = item.estimatedMinutes,
+                                            notes = item.notes,
+                                            sourceType = "notes"
+                                        )
+                                        todoViewModel.markLinkedRecall(item.id, "linked")
                                     }
                                 )
                             }
@@ -533,6 +746,62 @@ fun NavinApp(viewModel: NavinViewModel) {
         NotificationsSheet(
             copy = copy,
             onDismiss = { viewModel.setNotificationSheetVisible(false) }
+        )
+    }
+
+    if (showVoiceDialog) {
+        VoiceCaptureDialog(
+            copy = lifeCopy,
+            onDismiss = { showVoiceDialog = false },
+            onConfirmAction = { action ->
+                val today = RecallScheduler.todayEpochDay()
+                when (action) {
+                    is VoiceCaptureAction.AddExpense -> {
+                        lifeViewModel.addFinanceTx(
+                            txType = FinanceTxType.EXPENSE,
+                            amount = action.amount,
+                            category = action.category,
+                            paymentMode = "UPI",
+                            dateEpochDay = today,
+                            note = action.note
+                        )
+                    }
+                    is VoiceCaptureAction.AddTodo -> {
+                        todoViewModel.saveTodo(
+                            existingId = null,
+                            title = action.title,
+                            notes = "Captured via Voice",
+                            horizon = TodoHorizon.DAILY,
+                            timeSlot = TodoTimeSlot.ANYTIME,
+                            scheduledTime = action.scheduledTime,
+                            priority = TodoPriority.MEDIUM,
+                            energyLevel = TodoEnergyLevel.HIGH_FOCUS,
+                            subjectTag = "General Studies",
+                            category = action.category,
+                            estimatedMinutes = 30,
+                            dueDateEpochDay = action.dueEpochDay,
+                            reminderTime = action.scheduledTime,
+                            repeatRule = TodoRepeatRule.NONE,
+                            subTasks = emptyList(),
+                            isTopThree = false
+                        )
+                    }
+                    is VoiceCaptureAction.AddLedger -> {
+                        lifeViewModel.addLedgerEntry(
+                            personName = action.personName,
+                            amount = action.amount,
+                            direction = action.direction,
+                            note = action.note,
+                            dateEpochDay = today
+                        )
+                    }
+                    is VoiceCaptureAction.AddHabitWater -> {
+                        lifeViewModel.addWaterGlass(today, action.glasses)
+                    }
+                    is VoiceCaptureAction.Unknown -> Unit
+                }
+                showVoiceDialog = false
+            }
         )
     }
 }

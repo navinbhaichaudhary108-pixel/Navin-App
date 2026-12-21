@@ -517,6 +517,75 @@ service cloud.firestore {
         && isValidTimestamp(data.updatedAt);
     }
 
+    // ---- Smart To-Do List & Study Command Center Validators ----
+
+    function isValidTodoItem(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'notes', 'horizon', 'timeSlot', 'scheduledTime',
+          'priority', 'energyLevel', 'subjectTag', 'category', 'estimatedMinutes',
+          'dueDateEpochDay', 'reminderTime', 'repeatRule', 'subTasksJson',
+          'isTopThree', 'isCompleted', 'completedAtMs', 'reflectionNote',
+          'linkedRecallId', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'notes', 'horizon', 'timeSlot', 'scheduledTime',
+          'priority', 'energyLevel', 'subjectTag', 'category', 'estimatedMinutes',
+          'dueDateEpochDay', 'reminderTime', 'repeatRule', 'subTasksJson',
+          'isTopThree', 'isCompleted', 'completedAtMs', 'reflectionNote',
+          'linkedRecallId', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.notes is string && data.notes.size() <= 1200
+        && data.horizon in ['daily', 'weekly', 'monthly', 'yearly']
+        && data.timeSlot in ['morning', 'afternoon', 'evening', 'night', 'anytime']
+        && data.scheduledTime is string && data.scheduledTime.size() <= 16
+        && data.priority in ['high', 'medium', 'low']
+        && data.energyLevel in ['high_focus', 'light']
+        && data.subjectTag is string && data.subjectTag.size() >= 1 && data.subjectTag.size() <= 100
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.estimatedMinutes is int && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 600
+        && data.dueDateEpochDay is int
+        && data.reminderTime is string && data.reminderTime.size() <= 16
+        && data.repeatRule in ['none', 'daily', 'weekly', 'monthly']
+        && data.subTasksJson is string && data.subTasksJson.size() <= 4000
+        && data.isTopThree is bool
+        && data.isCompleted is bool
+        && data.completedAtMs is int && data.completedAtMs >= 0
+        && data.reflectionNote is string && data.reflectionNote.size() <= 800
+        && data.linkedRecallId is string && data.linkedRecallId.size() <= 128
+        && data.updatedAtMs is int && data.updatedAtMs >= 0
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTodoReflection(data, userId) {
+      return data.keys().hasAll(['userId', 'epochDay', 'note', 'updatedAtMs', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'epochDay', 'note', 'updatedAtMs', 'updatedAt'])
+        && data.userId == userId
+        && data.epochDay is int
+        && data.note is string && data.note.size() <= 1200
+        && data.updatedAtMs is int && data.updatedAtMs >= 0
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // ---- Study + Life OS Private Records Validator ----
+
+    function isValidLifeRecord(data, userId) {
+      return data.keys().hasAll(['userId', 'recordType', 'payloadJson', 'updatedAtMs', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'recordType', 'payloadJson', 'updatedAtMs', 'updatedAt'])
+        && data.userId == userId
+        && data.recordType in [
+          'habit', 'habit_log', 'wellness',
+          'finance_tx', 'savings_goal', 'ledger', 'bill', 'investment',
+          'vehicle', 'fuel', 'service',
+          'leave', 'field_diary', 'event',
+          'journal', 'book', 'quote', 'utility'
+        ]
+        && data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 8000
+        && data.updatedAtMs is int && data.updatedAtMs >= 0
+        && isValidTimestamp(data.updatedAt);
+    }
+
     // ---- Per-User Isolated Matches ----
 
     match /users/{userId} {
@@ -736,6 +805,28 @@ service cloud.firestore {
         allow get, list: if isOwner(userId);
         allow create, update: if isOwner(userId) && configId == 'config' && isValidRecallSettings(request.resource.data, userId);
         allow delete: if isOwner(userId) && configId == 'config';
+      }
+
+      // ---- Smart To-Do List & Study Command Center ----
+
+      match /todo_items/{todoId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(todoId) && isValidTodoItem(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(todoId);
+      }
+
+      match /todo_reflections/{dayId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(dayId) && isValidTodoReflection(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(dayId);
+      }
+
+      // ---- Study + Life OS Private Sync ----
+
+      match /life_records/{docId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(docId) && isValidLifeRecord(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(docId);
       }
     }
   }

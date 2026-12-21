@@ -472,6 +472,49 @@ class RecallViewModel(
         startTicker()
     }
 
+    fun startFocusForTask(
+        todoId: String,
+        title: String,
+        subject: String,
+        category: String,
+        estimatedMinutes: Int
+    ) {
+        val presets = _uiState.value.presets
+        val desiredId = when (category.trim().lowercase()) {
+            "revision" -> "preset_revision"
+            "mcq", "mock test", "practice" -> "preset_pyq_practice"
+            else -> "preset_quick_focus"
+        }
+        val matched = presets.firstOrNull { it.id == desiredId }
+            ?: presets.firstOrNull { !it.category.equals("Break", ignoreCase = true) }
+            ?: TimerPresetEntity(
+                id = "preset_todo_focus",
+                title = category.ifBlank { "Focus" },
+                category = category.ifBlank { "Focus" },
+                isCountdown = true,
+                durationMinutes = estimatedMinutes.coerceIn(5, 180),
+                isPinned = false,
+                isDefault = false,
+                sortOrder = 99
+            )
+        val effectivePreset = if (estimatedMinutes > 0 && !matched.isCountdown) {
+            matched.copy(
+                title = "${matched.title} (${title.take(28)})",
+                isCountdown = true,
+                durationMinutes = estimatedMinutes.coerceIn(5, 180)
+            )
+        } else {
+            matched
+        }
+        startTimer(
+            preset = effectivePreset,
+            subject = subject.ifBlank { "General Studies" },
+            topicId = todoId,
+            topicTitle = title.take(120)
+        )
+        selectTab(RecallTab.FOCUS)
+    }
+
     fun pauseResumeTimer() {
         val current = _uiState.value.activeTimer ?: return
         val nextRunning = !current.isRunning

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.core.life.AppMode
 import com.example.core.localization.appCopyFor
 import com.example.core.localization.examTrackDisplayName
 import com.example.core.localization.moduleCopyFor
@@ -67,6 +69,7 @@ import com.example.ui.components.DashboardModuleCard
 import com.example.ui.components.NavinBrandTopBar
 import com.example.ui.components.NavinEmptyState
 import com.example.ui.components.Phase1HonestyBanner
+import com.example.ui.life.StudyLifeModeSwitcher
 import com.example.ui.theme.NavinTheme
 
 @Composable
@@ -84,7 +87,14 @@ fun DashboardScreen(
     onOpenSmartRecall: () -> Unit = { onOpenModule(DashboardModuleId.STUDY_PLANNER) },
     recallDueCount: Int = 0,
     recallStreakDays: Int = 0,
-    recallCountdownBadge: String = "D-30"
+    recallCountdownBadge: String = "D-30",
+    onOpenTodo: () -> Unit = {},
+    todoCompletedToday: Int = 0,
+    todoTotalToday: Int = 0,
+    todoTopThreeCount: Int = 0,
+    todoStreakDays: Int = 0,
+    currentMode: AppMode = AppMode.STUDY,
+    onSwitchMode: (AppMode) -> Unit = {}
 ) {
     val copy = appCopyFor(state.language)
     val navinColors = NavinTheme.colors
@@ -132,6 +142,14 @@ fun DashboardScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                // Top-level Study Mode | Life Mode switcher
+                item {
+                    StudyLifeModeSwitcher(
+                        currentMode = currentMode,
+                        onModeChange = onSwitchMode
+                    )
+                }
+
                 // Hero editorial banner
                 item {
                     Card(
@@ -330,6 +348,123 @@ fun DashboardScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                 contentDescription = "Open Smart Recall",
+                                tint = navinColors.goldAccentStrong
+                            )
+                        }
+                    }
+                }
+
+                // Prominent one-tap To-Do & Study Planner (ટાસ્ક અને ટાર્ગેટ) card
+                item {
+                    Card(
+                        onClick = onOpenTodo,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.5.dp, navinColors.goldAccent.copy(alpha = 0.85f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dashboard_todo_planner_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(navinColors.goldContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.TaskAlt,
+                                    contentDescription = "To-Do & Study Planner",
+                                    tint = navinColors.onGoldContainer,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "To-Do & Study Planner (ટાસ્ક અને ટાર્ગેટ)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = navinColors.navyBanner
+                                    ) {
+                                        Text(
+                                            text = "$todoCompletedToday/$todoTotalToday પૂર્ણ",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = navinColors.goldAccent,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = navinColors.goldContainer
+                                    ) {
+                                        Text(
+                                            text = "Top $todoTopThreeCount/3",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = navinColors.onGoldContainer,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    if (todoStreakDays > 0) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.LocalFireDepartment,
+                                                    contentDescription = null,
+                                                    tint = navinColors.goldAccentStrong,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(2.dp))
+                                                Text(
+                                                    text = "$todoStreakDays",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Text(
+                                            text = "Daily • Weekly • Monthly",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = "Open To-Do & Study Planner",
                                 tint = navinColors.goldAccentStrong
                             )
                         }

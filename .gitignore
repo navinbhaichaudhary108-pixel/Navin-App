@@ -20,3 +20,4 @@ debug.keystore
 node_modules/
 dist/
 *-debug.log
+!app/google-services.json
