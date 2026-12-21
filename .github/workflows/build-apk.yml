@@ -43,65 +43,140 @@ jobs:
         run: |
           TARGET="app/google-services.json"
           mkdir -p app
-          CREATED_FROM_SECRET=0
-
-          if [ -s "$TARGET" ]; then
-            echo "Found committed $TARGET in repository."
-          elif [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "Restoring $TARGET from GOOGLE_SERVICES_JSON_BASE64 GitHub Secret."
-            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n ' | base64 --decode > "$TARGET"
-            CREATED_FROM_SECRET=1
-          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            echo "Restoring $TARGET from GOOGLE_SERVICES_JSON GitHub Secret."
-            printf '%s\n' "$GOOGLE_SERVICES_JSON" > "$TARGET"
-            CREATED_FROM_SECRET=1
-          else
-            # Recover if uploaded to repo root or saved with a browser suffix like "google-services (1).json"
-            CANDIDATE=$(find . -maxdepth 3 -iname '*google-services*.json' -not -path './.git/*' -not -path './app/build/*' | sort | while read -r f; do
-              if grep -q 'com\.aistudio\.navinapp\.gpscqa' "$f"; then
-                echo "$f"
-                break
-              fi
-            done)
-            if [ -n "$CANDIDATE" ]; then
-              echo "Found misplaced Firebase config at $CANDIDATE; copying to $TARGET."
-              cp "$CANDIDATE" "$TARGET"
-            fi
-          fi
-
-          if [ ! -s "$TARGET" ]; then
-            echo "::error::app/google-services.json is missing! Fix permanently by adding the file contents as a GitHub Secret named GOOGLE_SERVICES_JSON (Repo Settings → Secrets and variables → Actions), OR commit app/google-services.json to the repo."
-            echo "Files currently inside app/:"
-            ls -la app/ || true
-            exit 1
-          fi
-
-          echo "CREATED_FROM_SECRET=$CREATED_FROM_SECRET" >> "$GITHUB_ENV"
 
           python3 - <<'PY'
-          import json, sys
-          path = "app/google-services.json"
+          import base64, json, os, pathlib, sys
+
+          target = pathlib.Path("app/google-services.json")
           target_pkg = "com.aistudio.navinapp.gpscqa"
-          try:
-              with open(path, "r", encoding="utf-8") as f:
-                  data = json.load(f)
-          except Exception as e:
-              print(f"::error::{path} is not valid JSON: {e}")
+          skip_dirs = {".git", ".gradle", "node_modules", "build"}
+
+          def decode_maybe_base64(raw: str):
+              text = raw.lstrip("\ufeff").strip()
+              if not text:
+                  return None, "empty"
+              # Accept raw JSON directly regardless of which secret name was used
+              if text.startswith("{"):
+                  return text, "raw-json"
+              # Otherwise attempt base64 decoding (tolerating line breaks / spaces)
+              compact = "".join(text.split())
+              pad = (-len(compact)) % 4
+              try:
+                  decoded = base64.b64decode(compact + ("=" * pad), validate=False).decode("utf-8").lstrip("\ufeff").strip()
+                  if decoded.startswith("{"):
+                      return decoded, "base64"
+              except Exception:
+                  pass
+              return None, "unrecognized"
+
+          def validate_gs_json(text: str, source_label: str):
+              try:
+                  data = json.loads(text)
+              except Exception as e:
+                  return False, f"{source_label} is not valid JSON: {e}", None
+              if not isinstance(data, dict):
+                  return False, f"{source_label} root must be a JSON object.", None
+              project_id = ((data.get("project_info") or {}).get("project_id") or "").strip()
+              clients = data.get("client") or []
+              pkgs = [
+                  (((c.get("client_info") or {}).get("android_client_info") or {}).get("package_name") or "").strip()
+                  for c in clients if isinstance(c, dict)
+              ]
+              if not project_id:
+                  return False, f"{source_label} is missing project_info.project_id.", None
+              if target_pkg not in pkgs:
+                  return False, f"{source_label} does not contain package '{target_pkg}'. Found: {pkgs}", None
+              matched = next(
+                  c for c in clients
+                  if (((c.get("client_info") or {}).get("android_client_info") or {}).get("package_name") or "").strip() == target_pkg
+              )
+              app_id = ((matched.get("client_info") or {}).get("mobilesdk_app_id") or "").strip()
+              api_keys = [k.get("current_key", "").strip() for k in (matched.get("api_key") or []) if isinstance(k, dict)]
+              if not app_id or not any(api_keys):
+                  return False, f"{source_label} is missing mobilesdk_app_id or api_key for '{target_pkg}'.", None
+              return True, f"Verified {source_label} (project_id={project_id}, clients={len(clients)}, matched={target_pkg}).", data
+
+          def find_repo_candidates():
+              candidates = []
+              for root, dirs, files in os.walk("."):
+                  dirs[:] = sorted(d for d in dirs if d not in skip_dirs)
+                  for name in sorted(files):
+                      if not name.lower().endswith(".json"):
+                          continue
+                      path = pathlib.Path(root) / name
+                      if path == target:
+                          continue
+                      low = name.lower()
+                      if "google-services" in low or root in (".", "./app"):
+                          candidates.append(path)
+              return candidates
+
+          selected_text = None
+          selected_source = None
+
+          # 1) Committed app/google-services.json
+          if target.exists() and target.stat().st_size > 0:
+              raw = target.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff")
+              ok, msg, _ = validate_gs_json(raw, str(target))
+              if ok:
+                  selected_text = raw
+                  selected_source = "committed app/google-services.json"
+                  print(msg)
+              else:
+                  print(f"::warning::{msg}")
+
+          # 2) GitHub Secrets (auto-detect raw JSON or base64 in either secret)
+          for env_name in ("GOOGLE_SERVICES_JSON_BASE64", "GOOGLE_SERVICES_JSON"):
+              if selected_text is not None:
+                  break
+              raw_env = os.environ.get(env_name, "")
+              if not raw_env.strip():
+                  continue
+              decoded, mode = decode_maybe_base64(raw_env)
+              if decoded is None:
+                  print(f"::warning::Secret {env_name} is set but could not be parsed as JSON or base64 ({mode}).")
+                  continue
+              ok, msg, _ = validate_gs_json(decoded, f"secret {env_name} ({mode})")
+              if ok:
+                  selected_text = decoded
+                  selected_source = f"secret {env_name} ({mode})"
+                  print(msg)
+              else:
+                  print(f"::warning::{msg}")
+
+          # 3) Misplaced google-services JSON anywhere in the repository
+          if selected_text is None:
+              for cand in find_repo_candidates():
+                  try:
+                      raw = cand.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff")
+                  except Exception:
+                      continue
+                  if target_pkg not in raw or "project_info" not in raw:
+                      continue
+                  ok, msg, _ = validate_gs_json(raw, f"misplaced file {cand}")
+                  if ok:
+                      selected_text = raw
+                      selected_source = str(cand)
+                      print(msg)
+                      break
+
+          if selected_text is None:
+              s_raw = "SET" if os.environ.get("GOOGLE_SERVICES_JSON", "").strip() else "EMPTY"
+              s_b64 = "SET" if os.environ.get("GOOGLE_SERVICES_JSON_BASE64", "").strip() else "EMPTY"
+              print(f"Diagnostics: secret GOOGLE_SERVICES_JSON={s_raw}, GOOGLE_SERVICES_JSON_BASE64={s_b64}")
+              print("Files currently inside app/:")
+              for p in sorted(pathlib.Path("app").iterdir()) if pathlib.Path("app").exists() else []:
+                  print(f"  - {p.name}")
+              print(
+                  "::error::app/google-services.json is missing! "
+                  "Add its contents ONCE as a GitHub Actions Secret named GOOGLE_SERVICES_JSON "
+                  "(GitHub Repo -> Settings -> Secrets and variables -> Actions -> New repository secret), "
+                  "OR upload google-services.json into app/ directly on GitHub."
+              )
               sys.exit(1)
 
-          project_id = (data.get("project_info") or {}).get("project_id", "")
-          clients = data.get("client") or []
-          pkgs = [
-              ((c.get("client_info") or {}).get("android_client_info") or {}).get("package_name", "")
-              for c in clients
-          ]
-          if not project_id:
-              print(f"::error::{path} is missing project_info.project_id")
-              sys.exit(1)
-          if target_pkg not in pkgs:
-              print(f"::error::{path} does not contain package '{target_pkg}'. Found: {pkgs}")
-              sys.exit(1)
-          print(f"Verified {path} (project_id={project_id}, clients={len(clients)}, matched={target_pkg}).")
+          target.write_text(selected_text.strip() + "\n", encoding="utf-8")
+          print(f"Prepared {target} successfully from {selected_source}.")
           PY
 
       - name: Build signed Release APK
@@ -115,7 +190,10 @@ jobs:
         run: |
           GEN_XML="app/build/generated/res/processReleaseGoogleServices/values/values.xml"
           if [ ! -f "$GEN_XML" ]; then
-            echo "::error::$GEN_XML was not generated! Ensure com.google.gms.google-services plugin is applied."
+            GEN_XML=$(find app/build/generated/res -path '*GoogleServices*' -name 'values.xml' 2>/dev/null | head -n 1)
+          fi
+          if [ -z "$GEN_XML" ] || [ ! -f "$GEN_XML" ]; then
+            echo "::error::Generated Google Services values.xml was not found! Ensure com.google.gms.google-services plugin is applied."
             exit 1
           fi
           grep -q 'name="google_app_id"' "$GEN_XML" || {
@@ -126,7 +204,8 @@ jobs:
             echo "::error::project_id missing from $GEN_XML"
             exit 1
           }
-          echo "Verified Google Services resources generated for release APK."
+          echo "Verified Google Services resources generated at $GEN_XML."
+
 
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v6
