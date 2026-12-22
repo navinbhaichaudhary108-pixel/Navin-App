@@ -89,6 +89,8 @@ import com.example.core.recall.RecallScheduler
 import com.example.core.recall.RecallTab
 import com.example.core.recall.RecallViewModel
 import com.example.core.specialists.SpecialistsViewModel
+import com.example.core.pyq.PyqVaultViewModel
+import com.example.core.syllabus.SyllabusViewModel
 import com.example.core.todo.TodoEnergyLevel
 import com.example.core.todo.TodoHorizon
 import com.example.core.todo.TodoPriority
@@ -117,6 +119,7 @@ import com.example.ui.screens.LifeDashboardScreen
 import com.example.ui.screens.ModuleDetailScreen
 import com.example.ui.screens.PracticeHubScreen
 import com.example.ui.screens.ProfileSettingsScreen
+import com.example.ui.screens.PyqAnalyzerScreen
 import com.example.ui.screens.SmartRecallScreen
 import com.example.ui.screens.SyllabusScreen
 import com.example.ui.screens.TodoScreen
@@ -169,12 +172,20 @@ fun NavinApp(viewModel: NavinViewModel) {
     val lifeViewModel: LifeViewModel = viewModel(
         factory = LifeViewModel.Factory(context)
     )
+    val syllabusViewModel: SyllabusViewModel = viewModel(
+        factory = SyllabusViewModel.Factory(context)
+    )
+    val pyqVaultViewModel: PyqVaultViewModel = viewModel(
+        factory = PyqVaultViewModel.Factory(context)
+    )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val orchState by orchestratorViewModel.uiState.collectAsStateWithLifecycle()
     val specState by specialistsViewModel.uiState.collectAsStateWithLifecycle()
     val recallState by recallViewModel.uiState.collectAsStateWithLifecycle()
     val todoState by todoViewModel.uiState.collectAsStateWithLifecycle()
     val lifeState by lifeViewModel.uiState.collectAsStateWithLifecycle()
+    val syllabusState by syllabusViewModel.uiState.collectAsStateWithLifecycle()
+    val pyqVaultState by pyqVaultViewModel.uiState.collectAsStateWithLifecycle()
     var showVoiceDialog by remember { mutableStateOf(false) }
 
     val copy = appCopyFor(state.language)
@@ -194,6 +205,19 @@ fun NavinApp(viewModel: NavinViewModel) {
         recallViewModel.syncWithCloud(orchState.user?.uid)
         todoViewModel.syncWithCloud(orchState.user?.uid)
         lifeViewModel.syncWithCloud(orchState.user?.uid)
+    }
+
+    LaunchedEffect(orchState.user?.uid, state.language) {
+        pyqVaultViewModel.syncWithCloud(orchState.user?.uid, state.language)
+    }
+
+    LaunchedEffect(state.language, orchState.user?.uid, state.examTrack, state.completedNanoTopics) {
+        syllabusViewModel.syncLanguageAndUser(
+            language = state.language,
+            userId = orchState.user?.uid,
+            defaultExamTrack = state.examTrack,
+            legacyCompletedNanoTopics = state.completedNanoTopics
+        )
     }
 
     fun handleAuthResult(result: AuthResult) {
@@ -679,11 +703,29 @@ fun NavinApp(viewModel: NavinViewModel) {
                             composable(ROUTE_SYLLABUS) {
                                 SyllabusScreen(
                                     state = state,
+                                    syllabusState = syllabusState,
                                     onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) },
                                     onCycleTheme = { viewModel.cycleQuickTheme() },
                                     onOpenNotifications = { viewModel.setNotificationSheetVisible(true) },
                                     onOpenMenu = ::openDrawer,
-                                    onToggleNanoTopic = viewModel::toggleNanoTopic,
+                                    onSelectExam = syllabusViewModel::selectExam,
+                                    onAddCustomExam = syllabusViewModel::addCustomExam,
+                                    onDeleteCustomExam = syllabusViewModel::deleteCustomExam,
+                                    onToggleNanoTopic = syllabusViewModel::toggleNanoTopic,
+                                    onSaveNode = syllabusViewModel::saveNode,
+                                    onDeleteNode = syllabusViewModel::deleteNode,
+                                    onImportPdf = { uri ->
+                                        syllabusViewModel.importFromPdf(uri, state.selectedModel.id)
+                                    },
+                                    onImportPhoto = { uri ->
+                                        syllabusViewModel.importFromPhoto(uri, state.selectedModel.id)
+                                    },
+                                    onImportBulkText = syllabusViewModel::importFromBulkText,
+                                    onConfirmSavePreview = syllabusViewModel::confirmSavePreview,
+                                    onDismissPreview = syllabusViewModel::dismissPreview,
+                                    onClearImportError = syllabusViewModel::clearImportError,
+                                    onClearRecallPrompt = syllabusViewModel::clearRecallPrompt,
+                                    onClearStatusMessage = syllabusViewModel::clearStatusMessage,
                                     onAddTopicToRecall = { subject, topic ->
                                         recallViewModel.importSyllabusTopic(subject, topic)
                                     }
@@ -798,11 +840,22 @@ fun NavinApp(viewModel: NavinViewModel) {
                             ) { entry ->
                                 val agentId = AgentId.fromRouteKey(entry.arguments?.getString("agentKey"))
                                     ?: AgentId.CHIEF_ORCHESTRATOR
-                                AgentWorkspaceScreen(
-                                    agentId = agentId,
-                                    state = state,
-                                    orchState = orchState,
-                                    onAuthResult = ::handleAuthResult,
+                                if (agentId == AgentId.PYQ_ANALYSIS) {
+                                    PyqAnalyzerScreen(
+                                        pyqState = pyqVaultState,
+                                        pyqViewModel = pyqVaultViewModel,
+                                        language = state.language,
+                                        preferredModelId = state.selectedModel.id,
+                                        onBack = { navController.popBackStack() },
+                                        onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) },
+                                        onOpenKnowledgeBase = { openModule(DashboardModuleId.PDF_KNOWLEDGE_BASE) }
+                                    )
+                                } else {
+                                    AgentWorkspaceScreen(
+                                        agentId = agentId,
+                                        state = state,
+                                        orchState = orchState,
+                                        onAuthResult = ::handleAuthResult,
                                     onSignOut = { orchestratorViewModel.signOut(context) },
                                     onLanguagePrefChange = orchestratorViewModel::setLanguagePreference,
                                     onOrchDraftChange = orchestratorViewModel::updateDraft,
@@ -847,11 +900,12 @@ fun NavinApp(viewModel: NavinViewModel) {
                                     onClearSpecialistResult = {
                                         orchestratorViewModel.clearSpecialistResult(agentId)
                                     },
-                                    onNavigateToSignIn = { promptMsg ->
-                                        orchestratorViewModel.setSignInPrompt(promptMsg)
-                                        navigateToTab(ROUTE_PROFILE)
-                                    }
-                                )
+                                        onNavigateToSignIn = { promptMsg ->
+                                            orchestratorViewModel.setSignInPrompt(promptMsg)
+                                            navigateToTab(ROUTE_PROFILE)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

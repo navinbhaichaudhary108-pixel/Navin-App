@@ -586,6 +586,85 @@ service cloud.firestore {
         && isValidTimestamp(data.updatedAt);
     }
 
+    // ---- Custom Exam & Syllabus Tracker Validators ----
+
+    function isValidSyllabusExam(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'name', 'targetEpochDay', 'description', 'isCustom', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'name', 'targetEpochDay', 'description', 'isCustom', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.targetEpochDay is int
+        && data.description is string && data.description.size() <= 400
+        && data.isCustom is bool
+        && data.updatedAtMs is int && data.updatedAtMs >= 0
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSyllabusSubject(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'examId', 'titleGu', 'titleHi', 'titleEn', 'topicsJson', 'sortOrder', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'examId', 'titleGu', 'titleHi', 'titleEn', 'topicsJson', 'sortOrder', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.examId is string && data.examId.size() >= 1 && data.examId.size() <= 128
+        && data.titleGu is string && data.titleGu.size() >= 1 && data.titleGu.size() <= 180
+        && data.titleHi is string && data.titleHi.size() <= 180
+        && data.titleEn is string && data.titleEn.size() <= 180
+        && data.topicsJson is string && data.topicsJson.size() >= 2 && data.topicsJson.size() <= 60000
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 500
+        && data.updatedAtMs is int && data.updatedAtMs >= 0
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSyllabusProgress(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'examId', 'completedIdsJson', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'examId', 'completedIdsJson', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.examId is string && data.examId.size() >= 1 && data.examId.size() <= 128
+        && data.completedIdsJson is string && data.completedIdsJson.size() >= 2 && data.completedIdsJson.size() <= 40000
+        && data.updatedAtMs is int && data.updatedAtMs >= 0
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // ---- User Private PYQ Vault Validator ----
+
+    function isValidUserPyq(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'examName', 'year', 'subject', 'topic', 'questionText',
+          'optionsJson', 'correctOption', 'explanation', 'difficulty',
+          'sourceType', 'contentHash', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'examName', 'year', 'subject', 'topic', 'questionText',
+          'optionsJson', 'correctOption', 'explanation', 'difficulty',
+          'sourceType', 'contentHash', 'updatedAtMs', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.examName is string && data.examName.size() >= 1 && data.examName.size() <= 100
+        && data.year is int && data.year >= 1950 && data.year <= 2035
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100
+        && data.topic is string && data.topic.size() <= 140
+        && data.questionText is string && data.questionText.size() >= 5 && data.questionText.size() <= 2000
+        && data.optionsJson is string && data.optionsJson.size() >= 2 && data.optionsJson.size() <= 4000
+        && data.correctOption in ['A', 'B', 'C', 'D', '']
+        && data.explanation is string && data.explanation.size() <= 2000
+        && data.difficulty in ['easy', 'medium', 'hard']
+        && data.sourceType in ['pdf', 'photo', 'manual', 'bulk_text']
+        && data.contentHash is string && data.contentHash.size() >= 8 && data.contentHash.size() <= 128
+        && data.updatedAtMs is int && data.updatedAtMs >= 0
+        && isValidTimestamp(data.updatedAt);
+    }
+
     // ---- Per-User Isolated Matches ----
 
     match /users/{userId} {
@@ -827,6 +906,34 @@ service cloud.firestore {
         allow get, list: if isOwner(userId);
         allow create, update: if isOwner(userId) && isValidId(docId) && isValidLifeRecord(request.resource.data, userId);
         allow delete: if isOwner(userId) && isValidId(docId);
+      }
+
+      // ---- Custom Exam & Syllabus Tracker Private Sync ----
+
+      match /syllabus_exams/{examId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(examId) && isValidSyllabusExam(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(examId);
+      }
+
+      match /syllabus_subjects/{subjectId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(subjectId) && isValidSyllabusSubject(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(subjectId);
+      }
+
+      match /syllabus_progress/{examId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(examId) && isValidSyllabusProgress(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(examId);
+      }
+
+      // ---- User Private PYQ Vault Sync ----
+
+      match /pyqs/{pyqId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(pyqId) && isValidUserPyq(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(pyqId);
       }
     }
   }
