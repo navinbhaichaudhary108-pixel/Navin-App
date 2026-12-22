@@ -30,7 +30,6 @@ import com.example.core.model.NavinUiState
 import com.example.ui.components.DashboardModuleCard
 import com.example.ui.components.McqLayoutPreview
 import com.example.ui.components.NavinBrandTopBar
-import com.example.ui.components.Phase1HonestyBanner
 import com.example.ui.theme.NavinTheme
 
 @Composable
@@ -124,17 +123,7 @@ fun PracticeHubScreen(
                     McqLayoutPreview(copy = copy)
                 }
 
-                item {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, navinColors.cardBorder)
-                    ) {
-                        Phase1HonestyBanner(copy = copy, modifier = Modifier.padding(4.dp))
-                    }
-                }
-
-                item { Spacer(modifier = Modifier.height(10.dp)) }
+                item { Spacer(modifier = Modifier.height(12.dp)) }
             }
         }
     }

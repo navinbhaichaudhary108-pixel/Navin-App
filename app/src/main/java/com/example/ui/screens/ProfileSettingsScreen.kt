@@ -65,7 +65,6 @@ import com.example.core.orchestrator.StudentMemoryDoc
 import com.example.core.recall.ExamCountdownConfig
 import com.example.core.recall.RecallScheduler
 import com.example.ui.components.NavinBrandTopBar
-import com.example.ui.components.Phase1HonestyBanner
 import com.example.ui.components.SecurityChecklistRow
 import com.example.ui.components.StudentMemoryCard
 import com.example.ui.recall.ExamCountdownSettingsDialog
@@ -631,7 +630,7 @@ fun ProfileSettingsScreen(
                     }
                 }
 
-                item { Phase1HonestyBanner(copy = copy) }
+                item { Spacer(modifier = Modifier.height(8.dp)) }
                 item { Spacer(modifier = Modifier.height(10.dp)) }
             }
         }

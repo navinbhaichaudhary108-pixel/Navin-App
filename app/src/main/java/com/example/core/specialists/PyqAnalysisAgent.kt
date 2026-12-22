@@ -35,9 +35,9 @@ class PyqAnalysisAgent(
     ): PyqTrendReport {
         if (questions.isEmpty()) {
             val msg = when (language) {
-                AppLanguage.GU -> "હજી કોઈ ચકાસાયેલ PYQ પેપર આયાત કરેલું નથી. કૃપા કરીને Knowledge Base માં PDF અપલોડ કરીને PYQ એક્સટ્રેક્ટ કરો. Navin App નકલી PYQ બનાવતું નથી."
-                AppLanguage.HI -> "अभी कोई सत्यापित PYQ पेपर आयात नहीं किया गया है। कृपया Knowledge Base में PDF अपलोड कर PYQ निकालें। Navin App नकली PYQ नहीं बनाता।"
-                AppLanguage.EN -> "No verified PYQ papers have been imported yet. Upload a real question paper PDF in PDF Knowledge Base to extract and analyze PYQs. Navin App never fabricates original PYQs."
+                AppLanguage.GU -> "હજુ કોઈ વેરિફાઈડ PYQ પેપર આયાત કરેલું નથી. PDF અપલોડ કરીને વિશ્લેષણ શરૂ કરો."
+                AppLanguage.HI -> "अभी कोई सत्यापित PYQ पेपर आयात नहीं हुआ है। PDF अपलोड करके विश्लेषण शुरू करें।"
+                AppLanguage.EN -> "No verified PYQ papers imported yet. Upload a paper PDF to start analyzing."
             }
             return PyqTrendReport(
                 totalVerifiedQuestions = 0,

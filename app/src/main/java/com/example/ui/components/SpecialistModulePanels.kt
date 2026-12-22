@@ -807,11 +807,25 @@ fun PyqLivePanel(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Imported Questions (${filtered.size})", style = MaterialTheme.typography.titleMedium)
                 if (filtered.isEmpty()) {
-                    Text(
-                        text = "--- No imported PYQs yet. Navin App never fabricates past papers.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "હજુ કોઈ વેરિફાઈડ પ્રશ્નો ઉમેરાયા નથી. PDF અપલોડ કરીને શરૂ કરો.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = onOpenKnowledgeBase,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("PDF અપલોડ કરો (Max 100 MB)")
+                        }
+                    }
                 } else {
                     filtered.take(40).forEach { q ->
                         val isExpanded = expandedId == q.id

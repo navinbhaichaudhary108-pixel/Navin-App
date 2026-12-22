@@ -903,6 +903,21 @@ fun NavinApp(viewModel: NavinViewModel) {
                                         onNavigateToSignIn = { promptMsg ->
                                             orchestratorViewModel.setSignInPrompt(promptMsg)
                                             navigateToTab(ROUTE_PROFILE)
+                                        },
+                                        onSaveToNotes = { title, body ->
+                                            specialistsViewModel.addStudentMemory(
+                                                memoryType = "note",
+                                                value = "$title\n${body.take(800)}".take(980),
+                                                examTrack = state.examTrack,
+                                                language = state.language
+                                            )
+                                        },
+                                        onAddToSmartRecall = { subject, title, notes ->
+                                            recallViewModel.addNoteToRecall(
+                                                subject = subject,
+                                                title = title,
+                                                notes = notes
+                                            )
                                         }
                                     )
                                 }

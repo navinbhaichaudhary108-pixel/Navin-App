@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -66,7 +65,6 @@ import com.example.ui.components.MockTestLivePanel
 import com.example.ui.components.NavinDetailTopBar
 import com.example.ui.components.NavinEmptyState
 import com.example.ui.components.PdfLibraryPreview
-import com.example.ui.components.Phase1HonestyBanner
 import com.example.ui.components.PrintableNotesPreview
 import com.example.ui.components.PyqLivePanel
 import com.example.ui.components.QuestionBankLivePanel
@@ -160,8 +158,73 @@ fun ModuleDetailScreen(
                             Text(
                                 text = moduleCopy.description,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = navinColors.onNavyBanner.copy(alpha = 0.88f)
+                                color = navinColors.onNavyBanner.copy(alpha = 0.88f),
+                                maxLines = 2
                             )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = navinColors.onNavyBanner.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = examTrackDisplayName(state.examTrack, state.language),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = navinColors.onNavyBanner,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = navinColors.onNavyBanner.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = "Gemini AI",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = navinColors.onNavyBanner,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                                moduleId.linkedAgent?.let { linkedAgent ->
+                                    val agentCopy = agentCopyFor(linkedAgent, state.language)
+                                    Surface(
+                                        onClick = { onOpenAgent(linkedAgent) },
+                                        shape = RoundedCornerShape(50),
+                                        color = navinColors.goldAccent.copy(alpha = 0.22f),
+                                        border = BorderStroke(0.9.dp, navinColors.goldAccent.copy(alpha = 0.75f)),
+                                        modifier = Modifier.testTag("module_open_agent_button")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = agentIcon(linkedAgent),
+                                                contentDescription = null,
+                                                tint = navinColors.goldAccent,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = agentCopy.title,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = navinColors.goldAccent,
+                                                maxLines = 1
+                                            )
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                                contentDescription = null,
+                                                tint = navinColors.goldAccent,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -360,109 +423,6 @@ fun ModuleDetailScreen(
                     }
                 }
 
-                // Planned capabilities checklist
-                item {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, navinColors.cardBorder)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = copy.setupChecklistTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            moduleCopy.plannedFeatures.forEach { feat ->
-                                Row(verticalAlignment = Alignment.Top) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = null,
-                                        tint = navinColors.goldAccentStrong,
-                                        modifier = Modifier
-                                            .padding(top = 2.dp)
-                                            .size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = feat,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Connected specialist agent card
-                moduleId.linkedAgent?.let { linkedAgent ->
-                    val agentCopy = agentCopyFor(linkedAgent, state.language)
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = navinColors.goldContainer.copy(alpha = 0.65f),
-                            border = BorderStroke(1.dp, navinColors.goldAccent.copy(alpha = 0.65f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = copy.connectedAgentLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = navinColors.onGoldContainer
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = agentIcon(linkedAgent),
-                                        contentDescription = null,
-                                        tint = navinColors.onGoldContainer,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = agentCopy.title,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = agentCopy.roleTag,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Button(
-                                    onClick = { onOpenAgent(linkedAgent) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = navinColors.navyBanner,
-                                        contentColor = navinColors.onNavyBanner
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp)
-                                        .testTag("module_open_agent_button")
-                                ) {
-                                    Text(moduleCopy.actionLabel)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item { Phase1HonestyBanner(copy = copy) }
                 item { Spacer(modifier = Modifier.height(14.dp)) }
             }
         }
