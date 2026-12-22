@@ -600,13 +600,17 @@ fun AgentsHubScreen(
                     ) {
                         CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                         Text(
-                            text = when (state.language) {
-                                AppLanguage.GU -> "PDF / ઇમેજ વાંચી રહ્યા છીએ..."
-                                AppLanguage.HI -> "PDF / इमेज पढ़ रहे हैं..."
-                                AppLanguage.EN -> "Reading PDF / image..."
+                            text = orchState.attachmentProgress.ifBlank {
+                                when (state.language) {
+                                    AppLanguage.GU -> "PDF / ઇમેજ વાંચી રહ્યા છીએ..."
+                                    AppLanguage.HI -> "PDF / इमेज पढ़ रहे हैं..."
+                                    AppLanguage.EN -> "Reading PDF / image..."
+                                }
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 } else if (!orchState.attachedLabel.isNullOrBlank()) {
@@ -713,9 +717,9 @@ fun AgentsHubScreen(
                                 text = {
                                     Text(
                                         when (state.language) {
-                                            AppLanguage.GU -> "PDF અપલોડ કરો"
-                                            AppLanguage.HI -> "PDF अपलोड करें"
-                                            AppLanguage.EN -> "Upload PDF"
+                                            AppLanguage.GU -> "PDF અપલોડ કરો (મહત્તમ 100 MB)"
+                                            AppLanguage.HI -> "PDF अपलोड करें (अधिकतम 100 MB)"
+                                            AppLanguage.EN -> "Upload PDF (max 100 MB)"
                                         }
                                     )
                                 },
@@ -729,9 +733,9 @@ fun AgentsHubScreen(
                                 text = {
                                     Text(
                                         when (state.language) {
-                                            AppLanguage.GU -> "ઇમેજ / ફોટો પસંદ કરો"
-                                            AppLanguage.HI -> "इमेज / फोटो चुनें"
-                                            AppLanguage.EN -> "Pick Image / Photo"
+                                            AppLanguage.GU -> "ઇમેજ / ફોટો પસંદ કરો (મહત્તમ 25 MB)"
+                                            AppLanguage.HI -> "इमेज / फोटो चुनें (अधिकतम 25 MB)"
+                                            AppLanguage.EN -> "Pick Image / Photo (max 25 MB)"
                                         }
                                     )
                                 },

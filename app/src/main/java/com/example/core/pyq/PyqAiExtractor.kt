@@ -1,11 +1,10 @@
 package com.example.core.pyq
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import com.example.core.localization.AppLanguage
 import com.example.core.orchestrator.OrchestratorAiGateway
+import com.example.core.specialists.PdfTextExtractor
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
@@ -37,7 +36,8 @@ sealed interface PyqExtractResult {
 object PyqAiExtractor {
 
     private const val MAX_IMAGE_DIM = 1600
-    private const val MAX_PDF_TEXT_CHARS = 16_000
+    private const val AI_CHUNK_CHARS = 12_000
+    private const val MAX_AI_CHUNKS = 12
     private const val PRIMARY_TIMEOUT_MS = 24_000L
     private const val FALLBACK_TIMEOUT_MS = 34_000L
 
@@ -100,10 +100,11 @@ object PyqAiExtractor {
         defaultExam: String,
         defaultYear: Int,
         language: AppLanguage,
-        preferredModelId: String = OrchestratorAiGateway.PRIMARY_MODEL_ID
+        preferredModelId: String = OrchestratorAiGateway.PRIMARY_MODEL_ID,
+        onProgress: (stage: String) -> Unit = {}
     ): PyqExtractResult {
-        val clipped = rawText.trim().take(MAX_PDF_TEXT_CHARS)
-        if (clipped.length < 15) {
+        val trimmed = rawText.trim()
+        if (trimmed.length < 15) {
             return PyqExtractResult.Error(
                 when (language) {
                     AppLanguage.GU -> "PDF માંથી પૂરતું લખાણ મળ્યું નથી."
@@ -112,17 +113,51 @@ object PyqAiExtractor {
                 }
             )
         }
-        val prompt = content {
-            text(
-                "Default Exam: $defaultExam | Default Year: $defaultYear\n" +
-                    "Extract EVERY literal exam question present in the PDF text below. " +
-                    "Preserve Gujarati, Hindi, or English script as written. " +
-                    "Auto-tag subject and topic accurately. If year is not printed, use $defaultYear. " +
-                    "If no exam questions appear, return {\"questions\": []}.\n\n" +
-                    clipped
-            )
+        val chunks = PdfTextExtractor.splitTextForAiChunks(
+            rawText = trimmed,
+            chunkChars = AI_CHUNK_CHARS,
+            overlapChars = 400,
+            maxChunks = MAX_AI_CHUNKS
+        )
+        val collected = linkedMapOf<String, PyqRecord>()
+        var lastModel = preferredModelId
+        var lastError: String? = null
+
+        for ((index, chunkText) in chunks.withIndex()) {
+            if (chunks.size > 1) {
+                onProgress(
+                    when (language) {
+                        AppLanguage.GU -> "AI પ્રશ્નો અલગ કરી રહ્યું છે (ભાગ ${index + 1}/${chunks.size})..."
+                        AppLanguage.HI -> "AI प्रश्न निकाल रहा है (भाग ${index + 1}/${chunks.size})..."
+                        AppLanguage.EN -> "Extracting PYQs (chunk ${index + 1} of ${chunks.size})..."
+                    }
+                )
+            }
+            val prompt = content {
+                text(
+                    "Default Exam: $defaultExam | Default Year: $defaultYear | Chunk ${index + 1}/${chunks.size}\n" +
+                        "Extract EVERY literal exam question present in the PDF text below. " +
+                        "Preserve Gujarati, Hindi, or English script as written. " +
+                        "Auto-tag subject and topic accurately. If year is not printed, use $defaultYear. " +
+                        "If no exam questions appear, return {\"questions\": []}.\n\n" +
+                        chunkText
+                )
+            }
+            when (val res = executeExtraction(prompt, defaultExam, defaultYear, PyqSourceType.PDF, preferredModelId, language)) {
+                is PyqExtractResult.Success -> {
+                    lastModel = res.modelUsed
+                    res.records.forEach { collected.putIfAbsent(it.contentHash, it) }
+                }
+                is PyqExtractResult.Error -> {
+                    lastError = res.message
+                }
+            }
         }
-        return executeExtraction(prompt, defaultExam, defaultYear, PyqSourceType.PDF, preferredModelId, language)
+
+        if (collected.isEmpty()) {
+            return PyqExtractResult.Error(lastError ?: genericError(language))
+        }
+        return PyqExtractResult.Success(records = collected.values.toList(), modelUsed = lastModel)
     }
 
     suspend fun parsePhotoWithAi(
@@ -133,14 +168,18 @@ object PyqAiExtractor {
         language: AppLanguage,
         preferredModelId: String = OrchestratorAiGateway.PRIMARY_MODEL_ID
     ): PyqExtractResult {
-        val bitmap = withContext(Dispatchers.IO) { decodeBoundedBitmap(context, imageUri) }
-            ?: return PyqExtractResult.Error(
-                when (language) {
-                    AppLanguage.GU -> "ફોટો ખોલી શકાયો નથી. સ્પષ્ટ ફોટો પસંદ કરો."
-                    AppLanguage.HI -> "फ़ोटो खोला नहीं जा सका। स्पष्ट फ़ोटो चुनें।"
-                    AppLanguage.EN -> "Could not open photo. Please try a clearer image."
-                }
-            )
+        val sizeError = PdfTextExtractor.validateImageSize(context, imageUri, language)
+        if (sizeError != null) return PyqExtractResult.Error(sizeError)
+
+        val bitmap = withContext(Dispatchers.IO) {
+            PdfTextExtractor.decodeBoundedBitmap(context, imageUri, MAX_IMAGE_DIM)
+        } ?: return PyqExtractResult.Error(
+            when (language) {
+                AppLanguage.GU -> "ફોટો ખોલી શકાયો નથી. સ્પષ્ટ ફોટો પસંદ કરો."
+                AppLanguage.HI -> "फ़ोटो खोला नहीं जा सका। स्पष्ट फ़ोटो चुनें।"
+                AppLanguage.EN -> "Could not open photo. Please try a clearer image."
+            }
+        )
         return try {
             val prompt = content {
                 image(bitmap)
@@ -364,23 +403,6 @@ object PyqAiExtractor {
         }
         else -> false
     }
-
-    private fun decodeBoundedBitmap(context: Context, uri: Uri): Bitmap? = runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, bounds)
-        }
-        val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
-        if (maxSide <= 0) return null
-        var sample = 1
-        while (maxSide / sample > MAX_IMAGE_DIM) {
-            sample *= 2
-        }
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, opts)
-        }
-    }.getOrNull()
 
     private fun timeoutMessage(language: AppLanguage) = when (language) {
         AppLanguage.GU -> "AI પ્રક્રિયામાં વધુ સમય લાગ્યો. ફરી પ્રયાસ કરો."

@@ -199,7 +199,10 @@ class PyqVaultViewModel(
                             defaultExam = defaultExam,
                             defaultYear = defaultYear,
                             language = language,
-                            preferredModelId = preferredModelId
+                            preferredModelId = preferredModelId,
+                            onProgress = { stage ->
+                                _uiState.update { it.copy(importStageMessage = stage) }
+                            }
                         )
                     ) {
                         is PyqExtractResult.Success -> {

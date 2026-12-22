@@ -170,9 +170,9 @@ fun AddPyqOptionsSheet(
                     AppLanguage.EN -> "Import from PDF"
                 },
                 subtitle = when (language) {
-                    AppLanguage.GU -> "જૂના પ્રશ્નપત્રની PDF પસંદ કરો — AI પ્રશ્નો, વિકલ્પો અને જવાબ અલગ કરશે."
-                    AppLanguage.HI -> "पुराने प्रश्नपत्र की PDF चुनें — AI प्रश्न और विकल्प निकालेगा।"
-                    AppLanguage.EN -> "Pick a question paper PDF — AI extracts structured MCQs & tags."
+                    AppLanguage.GU -> "જૂના પ્રશ્નપત્રની PDF પસંદ કરો (મહત્તમ 100 MB) — AI પ્રશ્નો અલગ કરશે."
+                    AppLanguage.HI -> "पुराने प्रश्नपत्र की PDF चुनें (अधिकतम 100 MB) — AI प्रश्न निकालेगा।"
+                    AppLanguage.EN -> "Pick a question paper PDF (max 100 MB) — AI extracts MCQs & tags."
                 },
                 badgeText = "AI Parser",
                 testTag = "pyq_import_pdf_option",
@@ -221,9 +221,9 @@ fun AddPyqOptionsSheet(
                             )
                             Text(
                                 text = when (language) {
-                                    AppLanguage.GU -> "પેપરનો ફોટો પાડો અથવા ગેલેરીમાંથી પસંદ કરો."
-                                    AppLanguage.HI -> "पेपर की फ़ोटो लें या गैलरी से चुनें।"
-                                    AppLanguage.EN -> "Snap paper page or pick from gallery for AI OCR."
+                                    AppLanguage.GU -> "પેપરનો ફોટો પાડો અથવા ગેલેરીમાંથી પસંદ કરો (મહત્તમ 25 MB)."
+                                    AppLanguage.HI -> "पेपर की फ़ोटो लें या गैलरी से चुनें (अधिकतम 25 MB)।"
+                                    AppLanguage.EN -> "Snap paper page or pick from gallery (max 25 MB) for AI OCR."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

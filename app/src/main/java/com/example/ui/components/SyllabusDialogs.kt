@@ -326,9 +326,9 @@ fun AddSyllabusOptionsSheet(
                     AppLanguage.EN -> "Import from PDF"
                 },
                 subtitle = when (language) {
-                    AppLanguage.GU -> "Syllabus Agent (AI) આપમેળે વિષય → ટોપિક → માઈક્રો → નેનો બનાવશે"
-                    AppLanguage.HI -> "Syllabus Agent (AI) स्वतः 4-स्तरीय संरचना बनाएगा"
-                    AppLanguage.EN -> "Syllabus Agent parses PDF into 4-level hierarchy with preview"
+                    AppLanguage.GU -> "Syllabus Agent (AI) આપમેળે 4-સ્તર માળખું બનાવશે (મહત્તમ 100 MB)"
+                    AppLanguage.HI -> "Syllabus Agent (AI) स्वतः 4-स्तरीय संरचना बनाएगा (अधिकतम 100 MB)"
+                    AppLanguage.EN -> "Syllabus Agent parses PDF into 4-level hierarchy (max 100 MB)"
                 },
                 onClick = {
                     onDismiss()
@@ -377,9 +377,9 @@ fun AddSyllabusOptionsSheet(
                             )
                             Text(
                                 text = when (language) {
-                                    AppLanguage.GU -> "Gemini Vision OCR દ્વારા છપાયેલ સિલેબસ વાંચો"
-                                    AppLanguage.HI -> "Gemini Vision OCR से मुद्रित सिलेबस स्कैन करें"
-                                    AppLanguage.EN -> "Extract printed syllabus with Gemini Vision OCR"
+                                    AppLanguage.GU -> "Gemini Vision OCR દ્વારા છપાયેલ સિલેબસ વાંચો (મહત્તમ 25 MB)"
+                                    AppLanguage.HI -> "Gemini Vision OCR से मुद्रित सिलेबस स्कैन करें (अधिकतम 25 MB)"
+                                    AppLanguage.EN -> "Extract printed syllabus with Gemini Vision OCR (max 25 MB)"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

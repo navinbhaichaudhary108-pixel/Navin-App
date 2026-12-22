@@ -1,12 +1,11 @@
 package com.example.core.syllabus
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import com.example.core.data.SyllabusSubject
 import com.example.core.localization.AppLanguage
 import com.example.core.orchestrator.OrchestratorAiGateway
+import com.example.core.specialists.PdfTextExtractor
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
@@ -39,7 +38,8 @@ sealed interface SyllabusParseResult {
 object SyllabusAiParser {
 
     private const val MAX_IMAGE_DIM = 1600
-    private const val MAX_PDF_TEXT_CHARS = 16_000
+    private const val AI_CHUNK_CHARS = 12_000
+    private const val MAX_AI_CHUNKS = 8
     private const val PRIMARY_TIMEOUT_MS = 22_000L
     private const val FALLBACK_TIMEOUT_MS = 32_000L
 
@@ -108,10 +108,11 @@ object SyllabusAiParser {
         rawText: String,
         examName: String,
         language: AppLanguage,
-        preferredModelId: String = OrchestratorAiGateway.PRIMARY_MODEL_ID
+        preferredModelId: String = OrchestratorAiGateway.PRIMARY_MODEL_ID,
+        onProgress: (stage: String) -> Unit = {}
     ): SyllabusParseResult {
-        val clipped = rawText.trim().take(MAX_PDF_TEXT_CHARS)
-        if (clipped.length < 10) {
+        val trimmed = rawText.trim()
+        if (trimmed.length < 10) {
             return SyllabusParseResult.Error(
                 when (language) {
                     AppLanguage.GU -> "PDF માંથી વાંચી શકાય તેવું પૂરતું લખાણ મળ્યું નથી."
@@ -120,15 +121,56 @@ object SyllabusAiParser {
                 }
             )
         }
-        val prompt = content {
-            text(
-                "Exam: $examName\n" +
-                    "Output language preference (keep source script if already Gujarati/Hindi/English): ${language.englishName}\n" +
-                    "Structure the following syllabus text into subjects -> topics -> microTopics -> nanoTopics:\n\n" +
-                    clipped
-            )
+        val chunks = PdfTextExtractor.splitTextForAiChunks(
+            rawText = trimmed,
+            chunkChars = AI_CHUNK_CHARS,
+            overlapChars = 350,
+            maxChunks = MAX_AI_CHUNKS
+        )
+        val mergedSubjects = linkedMapOf<String, SyllabusSubject>()
+        var lastModel = preferredModelId
+        var lastError: String? = null
+
+        for ((index, chunkText) in chunks.withIndex()) {
+            if (chunks.size > 1) {
+                onProgress(
+                    when (language) {
+                        AppLanguage.GU -> "સિલેબસ માળખું બની રહ્યું છે (ભાગ ${index + 1}/${chunks.size})..."
+                        AppLanguage.HI -> "सिलेबस संरचना बन रही है (भाग ${index + 1}/${chunks.size})..."
+                        AppLanguage.EN -> "Structuring syllabus (chunk ${index + 1} of ${chunks.size})..."
+                    }
+                )
+            }
+            val prompt = content {
+                text(
+                    "Exam: $examName | Chunk ${index + 1}/${chunks.size}\n" +
+                        "Output language preference (keep source script if already Gujarati/Hindi/English): ${language.englishName}\n" +
+                        "Structure the following syllabus text into subjects -> topics -> microTopics -> nanoTopics:\n\n" +
+                        chunkText
+                )
+            }
+            when (val res = executeStructuredCall(prompt, preferredModelId, language)) {
+                is SyllabusParseResult.Success -> {
+                    lastModel = res.modelUsed
+                    res.subjects.forEach { subj ->
+                        val key = subj.gu.trim().lowercase()
+                        val existing = mergedSubjects[key]
+                        if (existing == null) {
+                            mergedSubjects[key] = subj
+                        } else {
+                            val combinedTopics = (existing.topics + subj.topics).distinctBy { it.gu.trim().lowercase() }
+                            mergedSubjects[key] = existing.copy(topics = combinedTopics)
+                        }
+                    }
+                }
+                is SyllabusParseResult.Error -> lastError = res.message
+            }
         }
-        return executeStructuredCall(prompt, preferredModelId, language)
+
+        if (mergedSubjects.isEmpty()) {
+            return SyllabusParseResult.Error(lastError ?: genericError(language))
+        }
+        return SyllabusParseResult.Success(subjects = mergedSubjects.values.toList(), modelUsed = lastModel)
     }
 
     suspend fun parsePhotoWithAi(
@@ -138,14 +180,18 @@ object SyllabusAiParser {
         language: AppLanguage,
         preferredModelId: String = OrchestratorAiGateway.PRIMARY_MODEL_ID
     ): SyllabusParseResult {
-        val bitmap = withContext(Dispatchers.IO) { decodeBoundedBitmap(context, imageUri) }
-            ?: return SyllabusParseResult.Error(
-                when (language) {
-                    AppLanguage.GU -> "ફોટો ખોલી શકાયો નથી. કૃપા કરીને સ્પષ્ટ ફોટો પસંદ કરો."
-                    AppLanguage.HI -> "फ़ोटो खोला नहीं जा सका। कृपया स्पष्ट फ़ोटो चुनें।"
-                    AppLanguage.EN -> "Could not open the selected photo. Please try a clearer image."
-                }
-            )
+        val sizeError = PdfTextExtractor.validateImageSize(context, imageUri, language)
+        if (sizeError != null) return SyllabusParseResult.Error(sizeError)
+
+        val bitmap = withContext(Dispatchers.IO) {
+            PdfTextExtractor.decodeBoundedBitmap(context, imageUri, MAX_IMAGE_DIM)
+        } ?: return SyllabusParseResult.Error(
+            when (language) {
+                AppLanguage.GU -> "ફોટો ખોલી શકાયો નથી. કૃપા કરીને સ્પષ્ટ ફોટો પસંદ કરો."
+                AppLanguage.HI -> "फ़ोटो खोला नहीं जा सका। कृपया स्पष्ट फ़ोटो चुनें।"
+                AppLanguage.EN -> "Could not open the selected photo. Please try a clearer image."
+            }
+        )
         return try {
             val prompt = content {
                 image(bitmap)
@@ -288,23 +334,6 @@ object SyllabusAiParser {
             }
         }.getOrDefault(emptyList())
     }
-
-    private fun decodeBoundedBitmap(context: Context, uri: Uri): Bitmap? = runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, bounds)
-        }
-        val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
-        if (maxSide <= 0) return null
-        var sample = 1
-        while (maxSide / sample > MAX_IMAGE_DIM) {
-            sample *= 2
-        }
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, opts)
-        }
-    }.getOrNull()
 
     private fun timeoutMessage(language: AppLanguage) = when (language) {
         AppLanguage.GU -> "AI પ્રક્રિયામાં વધુ સમય લાગ્યો. કૃપા કરીને ફરી પ્રયાસ કરો."

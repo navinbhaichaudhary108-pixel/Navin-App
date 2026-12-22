@@ -605,7 +605,7 @@ class SpecialistsRepository(
                         )
                     }
                     // Write chunks first so we never mark processed before chunks succeed
-                    val boundedChunks = extraction.chunks.take(120)
+                    val boundedChunks = extraction.chunks.take(500)
                     boundedChunks.forEach { ch ->
                         val chId = safeId("${docId}_p${ch.pageNumber}_c${ch.chunkIndex}")
                         userCol(uid, "knowledge_chunks").document(chId).set(

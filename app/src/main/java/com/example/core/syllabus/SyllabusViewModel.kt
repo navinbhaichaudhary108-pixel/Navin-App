@@ -482,7 +482,17 @@ class SyllabusViewModel(
                         )
                     }
                     val combinedText = result.chunks.joinToString("\n") { it.text }
-                    when (val aiRes = SyllabusAiParser.parseTextWithAi(combinedText, examName, currentLanguage, preferredModelId)) {
+                    when (
+                        val aiRes = SyllabusAiParser.parseTextWithAi(
+                            rawText = combinedText,
+                            examName = examName,
+                            language = currentLanguage,
+                            preferredModelId = preferredModelId,
+                            onProgress = { stage ->
+                                _uiState.update { it.copy(importStage = stage) }
+                            }
+                        )
+                    ) {
                         is SyllabusParseResult.Success -> _uiState.update {
                             it.copy(isImporting = false, importStage = "", importPreview = aiRes.subjects)
                         }

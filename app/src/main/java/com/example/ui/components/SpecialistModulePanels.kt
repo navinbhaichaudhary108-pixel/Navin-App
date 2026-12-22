@@ -278,7 +278,7 @@ fun KnowledgeBaseLivePanel(
                         modifier = Modifier.testTag("kb_ocr_toggle")
                     )
                     Text(
-                        text = "GU / HI / EN scanned page fallback",
+                        text = "Max 100 MB PDF • GU / HI / EN OCR fallback",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

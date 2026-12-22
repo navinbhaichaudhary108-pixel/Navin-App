@@ -60,7 +60,8 @@ data class OrchestratorUiState(
     val actionCards: List<NavinAiActionCardState> = emptyList(),
     val attachedLabel: String? = null,
     val attachedContext: String? = null,
-    val isProcessingAttachment: Boolean = false
+    val isProcessingAttachment: Boolean = false,
+    val attachmentProgress: String = ""
 ) {
     companion object {
         fun newSessionId(): String = "sess_${UUID.randomUUID().toString().replace("-", "").take(14)}"
@@ -220,7 +221,13 @@ class OrchestratorViewModel(
 
     fun attachPdfFromUri(context: Context, uri: Uri, preferredLanguage: AppLanguage) {
         if (_uiState.value.isProcessingAttachment) return
-        _uiState.update { it.copy(isProcessingAttachment = true, errorMessage = null) }
+        _uiState.update {
+            it.copy(
+                isProcessingAttachment = true,
+                attachmentProgress = "Preparing PDF...",
+                errorMessage = null
+            )
+        }
         viewModelScope.launch {
             try {
                 val res = PdfTextExtractor.extractFromUri(
@@ -228,15 +235,19 @@ class OrchestratorViewModel(
                     uri = uri,
                     enableOcr = _uiState.value.user != null,
                     preferredLanguage = preferredLanguage,
-                    onProgress = { _, _, _ -> }
+                    onProgress = { stage, _, _ ->
+                        _uiState.update { it.copy(attachmentProgress = stage) }
+                    }
                 )
                 when (res) {
                     is PdfExtractionResult.Success -> {
-                        val combined = res.chunks.joinToString("\n") { it.text }.ifBlank { res.fullTextPreview }.take(6000)
+                        val combined = PdfTextExtractor.buildWindowedContext(res.chunks, maxChars = 18_000)
+                            .ifBlank { res.fullTextPreview.take(18_000) }
                         _uiState.update {
                             it.copy(
                                 isProcessingAttachment = false,
-                                attachedLabel = "PDF: ${res.fileName} (${res.pageCount}p)",
+                                attachmentProgress = "",
+                                attachedLabel = "PDF: ${res.fileName} (${res.pageCount}p • ${PdfTextExtractor.formatMb(res.fileSizeBytes)})",
                                 attachedContext = combined
                             )
                         }
@@ -245,6 +256,7 @@ class OrchestratorViewModel(
                         _uiState.update {
                             it.copy(
                                 isProcessingAttachment = false,
+                                attachmentProgress = "",
                                 errorMessage = res.reason.ifBlank { "Sign in with Google to run OCR on scanned PDF." }
                             )
                         }
@@ -253,6 +265,7 @@ class OrchestratorViewModel(
                         _uiState.update {
                             it.copy(
                                 isProcessingAttachment = false,
+                                attachmentProgress = "",
                                 errorMessage = res.errorMessage.ifBlank { "Unable to read selected PDF." }
                             )
                         }
@@ -262,7 +275,11 @@ class OrchestratorViewModel(
                 throw e
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(isProcessingAttachment = false, errorMessage = e.message ?: "PDF reading failed.")
+                    it.copy(
+                        isProcessingAttachment = false,
+                        attachmentProgress = "",
+                        errorMessage = e.message ?: "PDF reading failed."
+                    )
                 }
             }
         }
@@ -271,13 +288,20 @@ class OrchestratorViewModel(
     fun attachImageFromUri(context: Context, uri: Uri, preferredLanguage: AppLanguage) {
         if (_uiState.value.isProcessingAttachment) return
         val label = queryDisplayName(context, uri).ifBlank { "image.jpg" }
-        _uiState.update { it.copy(isProcessingAttachment = true, errorMessage = null) }
+        _uiState.update {
+            it.copy(
+                isProcessingAttachment = true,
+                attachmentProgress = "Checking image...",
+                errorMessage = null
+            )
+        }
         viewModelScope.launch {
             try {
                 if (_uiState.value.user == null) {
                     _uiState.update {
                         it.copy(
                             isProcessingAttachment = false,
+                            attachmentProgress = "",
                             errorMessage = when (preferredLanguage) {
                                 AppLanguage.GU -> "ઇમેજ OCR વાંચવા માટે Google થી સાઈન-ઈન કરો."
                                 AppLanguage.HI -> "इमेज OCR पढ़ने के लिए Google से साइन-इन करें।"
@@ -287,20 +311,37 @@ class OrchestratorViewModel(
                     }
                     return@launch
                 }
-                val bitmap = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        BitmapFactory.decodeStream(stream)
+                val sizeErr = PdfTextExtractor.validateImageSize(context, uri, preferredLanguage)
+                if (sizeErr != null) {
+                    _uiState.update {
+                        it.copy(isProcessingAttachment = false, attachmentProgress = "", errorMessage = sizeErr)
                     }
-                }
-                if (bitmap == null) {
-                    _uiState.update { it.copy(isProcessingAttachment = false, errorMessage = "Unable to decode selected image.") }
                     return@launch
                 }
-                val ocr = GeminiMultilingualOcrClient().recognizePageText(bitmap, 1, preferredLanguage)
+                _uiState.update { it.copy(attachmentProgress = "Scanning image (${preferredLanguage.code.uppercase()})...") }
+                val bitmap = withContext(Dispatchers.IO) {
+                    PdfTextExtractor.decodeBoundedBitmap(context, uri, maxDimensionPx = 1600)
+                }
+                if (bitmap == null) {
+                    _uiState.update {
+                        it.copy(
+                            isProcessingAttachment = false,
+                            attachmentProgress = "",
+                            errorMessage = "Unable to decode selected image."
+                        )
+                    }
+                    return@launch
+                }
+                val ocr = try {
+                    GeminiMultilingualOcrClient().recognizePageText(bitmap, 1, preferredLanguage)
+                } finally {
+                    bitmap.recycle()
+                }
                 if (ocr.unreadable || ocr.text.isBlank()) {
                     _uiState.update {
                         it.copy(
                             isProcessingAttachment = false,
+                            attachmentProgress = "",
                             errorMessage = ocr.errorMessage.ifBlank { "No readable text detected in this image." }
                         )
                     }
@@ -308,8 +349,9 @@ class OrchestratorViewModel(
                     _uiState.update {
                         it.copy(
                             isProcessingAttachment = false,
+                            attachmentProgress = "",
                             attachedLabel = "IMG: $label",
-                            attachedContext = ocr.text.take(6000)
+                            attachedContext = ocr.text.take(18_000)
                         )
                     }
                 }
