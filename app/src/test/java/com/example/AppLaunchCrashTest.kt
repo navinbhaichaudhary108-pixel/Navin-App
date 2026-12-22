@@ -33,6 +33,11 @@ class AppLaunchCrashTest {
         composeRule.onNodeWithTag("nav_tab_home").assertIsDisplayed()
         composeRule.onNodeWithTag("hero_open_orchestrator_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("navin_ai_mode_chat").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_tab_home").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("dashboard_orchestrator_spotlight").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("detail_back_button").assertIsDisplayed()
     }
 

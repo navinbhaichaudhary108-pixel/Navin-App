@@ -21,7 +21,7 @@ fun moduleCopyFor(id: DashboardModuleId, language: AppLanguage): ModuleCopy = wh
 private fun gujaratiModuleCopy(id: DashboardModuleId): ModuleCopy = when (id) {
     DashboardModuleId.STUDY_ASSISTANT -> ModuleCopy(
         title = "AI અભ્યાસ સહાયક",
-        shortTitle = "અભ્યાસ સહાયક",
+        shortTitle = "AI સહાયક",
         subtitle = "બહુ-એજન્ટ પ્રશ્ન માર્ગદર્શન",
         description = "તમારા પ્રશ્નને ચીફ ઓર્કેસ્ટ્રેટર દ્વારા યોગ્ય નિષ્ણાત એજન્ટ તરફ મોકલીને ચોક્કસ અભ્યાસ માર્ગદર્શન મેળવવા માટેનું મુખ્ય ઇન્ટરફેસ.",
         filterTabs = listOf("સંવાદ", "વિષય સ્પષ્ટતા", "જવાબ લેખન"),
@@ -30,7 +30,7 @@ private fun gujaratiModuleCopy(id: DashboardModuleId): ModuleCopy = when (id) {
     )
     DashboardModuleId.STUDY_NOTES -> ModuleCopy(
         title = "અભ્યાસ નોટ્સ",
-        shortTitle = "સ્ટડી નોટ્સ",
+        shortTitle = "અભ્યાસ નોટ્સ",
         subtitle = "વિષયવાર સંક્ષિપ્ત સામગ્રી",
         description = "ગુજરાતનો ઇતિહાસ, ભૂગોળ, બંધારણ, અર્થતંત્ર અને સાંસ્કૃતિક વારસાની સુવ્યવસ્થિત નોટ્સ.",
         filterTabs = listOf("બંધારણ", "ઇતિહાસ", "ભૂગોળ", "અર્થતંત્ર"),
@@ -48,7 +48,7 @@ private fun gujaratiModuleCopy(id: DashboardModuleId): ModuleCopy = when (id) {
     )
     DashboardModuleId.PYQ -> ModuleCopy(
         title = "પાછલા વર્ષના પ્રશ્નો",
-        shortTitle = "PYQ બેંક",
+        shortTitle = "PYQ પ્રશ્નો",
         subtitle = "ટ્રેન્ડ અને વેઇટેજ વિશ્લેષણ",
         description = "GPSC, DySO, PSI અને UPSC ના અગાઉના વર્ષના પ્રશ્નપત્રો અને વિષયવાર પૂછાયેલ ટ્રેન્ડ.",
         filterTabs = listOf("GPSC", "DySO / STI", "વર્ગ-૩", "UPSC"),
@@ -75,7 +75,7 @@ private fun gujaratiModuleCopy(id: DashboardModuleId): ModuleCopy = when (id) {
     )
     DashboardModuleId.SYLLABUS -> ModuleCopy(
         title = "અભ્યાસક્રમ",
-        shortTitle = "સિલેબસ",
+        shortTitle = "અભ્યાસક્રમ",
         subtitle = "સત્તાવાર વિષય માળખું",
         description = "પ્રાથમિક અને મુખ્ય પરીક્ષાના દરેક ટોપિક અને પેટા-ટોપિકની પ્રગતિ ટ્રેકિંગ.",
         filterTabs = listOf("પ્રિલિમ્સ", "મેઇન્સ", "ભાષા પેપર"),
@@ -84,7 +84,7 @@ private fun gujaratiModuleCopy(id: DashboardModuleId): ModuleCopy = when (id) {
     )
     DashboardModuleId.PDF_KNOWLEDGE_BASE -> ModuleCopy(
         title = "PDF જ્ઞાન ભંડાર",
-        shortTitle = "PDF લાઇબ્રેરી",
+        shortTitle = "PDF ભંડાર",
         subtitle = "તમારા દસ્તાવેજો અને GCERT/NCERT",
         description = "અભ્યાસ સામગ્રી, પાઠ્યપુસ્તકો અને ખાનગી PDF દસ્તાવેજોને સુરક્ષિત રીતે શોધવા અને વાંચવા માટેનું કેન્દ્ર.",
         filterTabs = listOf("GCERT", "NCERT", "મારી PDFs"),
@@ -93,7 +93,7 @@ private fun gujaratiModuleCopy(id: DashboardModuleId): ModuleCopy = when (id) {
     )
     DashboardModuleId.STUDY_PLANNER -> ModuleCopy(
         title = "અભ્યાસ આયોજક",
-        shortTitle = "સ્ટડી પ્લાનર",
+        shortTitle = "અભ્યાસ આયોજક",
         subtitle = "દૈનિક અને સાપ્તાહિક સમયપત્રક",
         description = "તમારી પરીક્ષાની તારીખ અને ઉપલબ્ધ કલાકો મુજબ સંતુલિત અભ્યાસ અને રિવિઝન યોજના.",
         filterTabs = listOf("આજનો પ્લાન", "સાપ્તાહિક", "રિવિઝન"),
@@ -102,7 +102,7 @@ private fun gujaratiModuleCopy(id: DashboardModuleId): ModuleCopy = when (id) {
     )
     DashboardModuleId.PERFORMANCE_ANALYTICS -> ModuleCopy(
         title = "પ્રદર્શન વિશ્લેષણ",
-        shortTitle = "એનાલિટિક્સ",
+        shortTitle = "વિશ્લેષણ",
         subtitle = "ચોકસાઈ, ઝડપ અને પ્રગતિ",
         description = "મોક ટેસ્ટ અને પ્રેક્ટિસના આધારે વિષયવાર મજબૂતી, કમજોરી અને સુધારણાનું ચિત્ર.",
         filterTabs = listOf("વિષયવાર", "ચોકસાઈ", "સમય"),
@@ -111,7 +111,7 @@ private fun gujaratiModuleCopy(id: DashboardModuleId): ModuleCopy = when (id) {
     )
     DashboardModuleId.SAVED_QUESTIONS -> ModuleCopy(
         title = "સાચવેલા પ્રશ્નો",
-        shortTitle = "સેવ કરેલ",
+        shortTitle = "સાચવેલા પ્રશ્નો",
         subtitle = "પુનરાવર્તન માટે બુકમાર્ક",
         description = "અગત્યના MCQs, PYQs અને મુશ્કેલ મુદ્દાઓનો ઝડપી રિવિઝન સંગ્રહ.",
         filterTabs = listOf("બધા", "MCQ", "PYQ", "નોટ્સ"),

@@ -414,7 +414,7 @@ fun AgentListCard(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
-            width = if (agentId.isOrchestrator) 1.4.dp else 1.dp,
+            width = 1.dp,
             color = if (agentId.isOrchestrator) navinColors.goldAccent else navinColors.cardBorder
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -441,7 +441,7 @@ fun AgentListCard(
                     imageVector = agentIcon(agentId),
                     contentDescription = null,
                     tint = if (agentId.isOrchestrator) navinColors.goldAccent else navinColors.onGoldContainer,
-                    modifier = Modifier.size(23.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -452,27 +452,35 @@ fun AgentListCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = if (agentId.isOrchestrator) navinColors.goldAccent else MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
                             text = agentId.indexLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold,
+                            color = if (agentId.isOrchestrator) navinColors.navyBanner else MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
-                    Text(
-                        text = categoryName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = navinColors.goldAccentStrong,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = navinColors.goldContainer.copy(alpha = 0.65f)
+                    ) {
+                        Text(
+                            text = categoryName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = navinColors.onGoldContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 Text(
                     text = copy.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -482,17 +490,23 @@ fun AgentListCard(
                     text = copy.summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                contentDescription = stringResource(R.string.cd_open_agent),
-                tint = navinColors.goldAccentStrong,
-                modifier = Modifier.size(18.dp)
-            )
+            Box(
+                modifier = Modifier.size(28.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = stringResource(R.string.cd_open_agent),
+                    tint = navinColors.goldAccentStrong,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }

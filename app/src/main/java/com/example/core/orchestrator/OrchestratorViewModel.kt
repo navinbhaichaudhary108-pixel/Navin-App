@@ -1,6 +1,9 @@
 package com.example.core.orchestrator
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -8,10 +11,14 @@ import com.example.core.firebase.GoogleAuthHelper
 import com.example.core.localization.AppLanguage
 import com.example.core.model.AgentId
 import com.example.core.model.ExamTrack
+import com.example.core.specialists.GeminiMultilingualOcrClient
 import com.example.core.specialists.GeminiSearchClient
+import com.example.core.specialists.PdfExtractionResult
+import com.example.core.specialists.PdfTextExtractor
 import com.example.core.specialists.SpecialistsRepository
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 data class SpecialistExecutionUiState(
@@ -48,7 +56,11 @@ data class OrchestratorUiState(
     val errorMessage: String? = null,
     val showHistorySheet: Boolean = false,
     val isListeningVoice: Boolean = false,
-    val voiceStatusMessage: String? = null
+    val voiceStatusMessage: String? = null,
+    val actionCards: List<NavinAiActionCardState> = emptyList(),
+    val attachedLabel: String? = null,
+    val attachedContext: String? = null,
+    val isProcessingAttachment: Boolean = false
 ) {
     companion object {
         fun newSessionId(): String = "sess_${UUID.randomUUID().toString().replace("-", "").take(14)}"
@@ -174,12 +186,159 @@ class OrchestratorViewModel(
         _uiState.update { it.copy(errorMessage = null, authError = null, voiceStatusMessage = null) }
     }
 
+    fun clearAttachment() {
+        _uiState.update { it.copy(attachedLabel = null, attachedContext = null, isProcessingAttachment = false) }
+    }
+
+    fun enqueueActionCard(action: NavinAiPendingAction) {
+        _uiState.update { state ->
+            state.copy(actionCards = state.actionCards + NavinAiActionCardState(action = action))
+        }
+    }
+
+    fun markActionCardConfirmed(actionId: String, message: String) {
+        _uiState.update { state ->
+            state.copy(
+                actionCards = state.actionCards.map { card ->
+                    if (card.action.id == actionId) {
+                        card.copy(status = ActionCardStatus.CONFIRMED, confirmationMessage = message)
+                    } else card
+                }
+            )
+        }
+    }
+
+    fun dismissActionCard(actionId: String) {
+        _uiState.update { state ->
+            state.copy(
+                actionCards = state.actionCards.map { card ->
+                    if (card.action.id == actionId) card.copy(status = ActionCardStatus.DISMISSED) else card
+                }
+            )
+        }
+    }
+
+    fun attachPdfFromUri(context: Context, uri: Uri, preferredLanguage: AppLanguage) {
+        if (_uiState.value.isProcessingAttachment) return
+        _uiState.update { it.copy(isProcessingAttachment = true, errorMessage = null) }
+        viewModelScope.launch {
+            try {
+                val res = PdfTextExtractor.extractFromUri(
+                    context = context,
+                    uri = uri,
+                    enableOcr = _uiState.value.user != null,
+                    preferredLanguage = preferredLanguage,
+                    onProgress = { _, _, _ -> }
+                )
+                when (res) {
+                    is PdfExtractionResult.Success -> {
+                        val combined = res.chunks.joinToString("\n") { it.text }.ifBlank { res.fullTextPreview }.take(6000)
+                        _uiState.update {
+                            it.copy(
+                                isProcessingAttachment = false,
+                                attachedLabel = "PDF: ${res.fileName} (${res.pageCount}p)",
+                                attachedContext = combined
+                            )
+                        }
+                    }
+                    is PdfExtractionResult.NoTextRequiresOcr -> {
+                        _uiState.update {
+                            it.copy(
+                                isProcessingAttachment = false,
+                                errorMessage = res.reason.ifBlank { "Sign in with Google to run OCR on scanned PDF." }
+                            )
+                        }
+                    }
+                    is PdfExtractionResult.Failure -> {
+                        _uiState.update {
+                            it.copy(
+                                isProcessingAttachment = false,
+                                errorMessage = res.errorMessage.ifBlank { "Unable to read selected PDF." }
+                            )
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isProcessingAttachment = false, errorMessage = e.message ?: "PDF reading failed.")
+                }
+            }
+        }
+    }
+
+    fun attachImageFromUri(context: Context, uri: Uri, preferredLanguage: AppLanguage) {
+        if (_uiState.value.isProcessingAttachment) return
+        val label = queryDisplayName(context, uri).ifBlank { "image.jpg" }
+        _uiState.update { it.copy(isProcessingAttachment = true, errorMessage = null) }
+        viewModelScope.launch {
+            try {
+                if (_uiState.value.user == null) {
+                    _uiState.update {
+                        it.copy(
+                            isProcessingAttachment = false,
+                            errorMessage = when (preferredLanguage) {
+                                AppLanguage.GU -> "ઇમેજ OCR વાંચવા માટે Google થી સાઈન-ઈન કરો."
+                                AppLanguage.HI -> "इमेज OCR पढ़ने के लिए Google से साइन-इन करें।"
+                                AppLanguage.EN -> "Sign in with Google to extract text from images."
+                            }
+                        )
+                    }
+                    return@launch
+                }
+                val bitmap = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream)
+                    }
+                }
+                if (bitmap == null) {
+                    _uiState.update { it.copy(isProcessingAttachment = false, errorMessage = "Unable to decode selected image.") }
+                    return@launch
+                }
+                val ocr = GeminiMultilingualOcrClient().recognizePageText(bitmap, 1, preferredLanguage)
+                if (ocr.unreadable || ocr.text.isBlank()) {
+                    _uiState.update {
+                        it.copy(
+                            isProcessingAttachment = false,
+                            errorMessage = ocr.errorMessage.ifBlank { "No readable text detected in this image." }
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isProcessingAttachment = false,
+                            attachedLabel = "IMG: $label",
+                            attachedContext = ocr.text.take(6000)
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isProcessingAttachment = false, errorMessage = e.message ?: "Image OCR failed.")
+                }
+            }
+        }
+    }
+
+    private fun queryDisplayName(context: Context, uri: Uri): String = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0).orEmpty() else ""
+        }.orEmpty()
+    }.getOrDefault("")
+
     fun startNewSession() {
         _uiState.update {
             it.copy(
                 activeSessionId = OrchestratorUiState.newSessionId(),
                 activeSessionTitle = "",
                 messages = emptyList(),
+                actionCards = emptyList(),
+                attachedLabel = null,
+                attachedContext = null,
+                isProcessingAttachment = false,
                 currentTasks = emptyList(),
                 lastRoutingPlan = null,
                 lastVerification = null,
@@ -224,28 +383,73 @@ class OrchestratorViewModel(
     fun sendQuery(
         examTrack: ExamTrack,
         appDefaultLanguage: AppLanguage,
-        preferredModelId: String
+        preferredModelId: String,
+        overrideQuery: String? = null
     ) {
         val snapshot = _uiState.value
-        val query = snapshot.draftQuery.trim()
-        if (query.isEmpty() || snapshot.isExecuting) return
+        val query = (overrideQuery ?: snapshot.draftQuery).trim()
+        if ((query.isEmpty() && snapshot.attachedContext.isNullOrBlank()) || snapshot.isExecuting) return
+
+        val effectiveQuery = if (query.isBlank() && !snapshot.attachedContext.isNullOrBlank()) {
+            when (appDefaultLanguage) {
+                AppLanguage.GU -> "આ જોડેલા દસ્તાવેજનો સારાંશ આપો"
+                AppLanguage.HI -> "इस संलग्न दस्तावेज़ का सारांश दें"
+                AppLanguage.EN -> "Summarize this attached document"
+            }
+        } else {
+            query
+        }
+
+        // Check for deterministic local Study / Smart Recall / To-Do / Focus / Expense / Duty action first
+        if (snapshot.attachedContext.isNullOrBlank()) {
+            val parsedAction = NavinAiActionParser.parse(effectiveQuery)
+            if (parsedAction != null) {
+                val userTurn = ChatTurn(role = "user", text = effectiveQuery)
+                _uiState.update {
+                    it.copy(
+                        draftQuery = "",
+                        errorMessage = null,
+                        messages = it.messages + userTurn,
+                        actionCards = it.actionCards + NavinAiActionCardState(action = parsedAction)
+                    )
+                }
+                return
+            }
+        }
 
         val uid = snapshot.user?.uid
         if (uid.isNullOrBlank()) {
             _uiState.update {
-                it.copy(errorMessage = "Sign in with Google to run live Chief Orchestrator queries and save session history.")
+                it.copy(
+                    errorMessage = when (appDefaultLanguage) {
+                        AppLanguage.GU -> "લાઈવ AI જવાબ માટે Google થી સાઈન-ઈન કરો."
+                        AppLanguage.HI -> "लाइव AI उत्तर के लिए Google से साइन-इन करें।"
+                        AppLanguage.EN -> "Sign in with Google to run live Navin AI queries."
+                    }
+                )
             }
             return
         }
 
-        val userTurn = ChatTurn(role = "user", text = query)
+        val attachLabel = snapshot.attachedLabel
+        val attachCtx = snapshot.attachedContext
+        val displayUserText = if (!attachLabel.isNullOrBlank()) "[$attachLabel]\n$effectiveQuery" else effectiveQuery
+        val engineQuery = if (!attachCtx.isNullOrBlank()) {
+            "User Request: $effectiveQuery\n\nAttached Document Content ($attachLabel):\n$attachCtx"
+        } else {
+            effectiveQuery
+        }
+
+        val userTurn = ChatTurn(role = "user", text = displayUserText)
         val priorHistory = snapshot.messages
         val updatedMessagesWithUser = priorHistory + userTurn
-        val sessionTitle = snapshot.activeSessionTitle.ifBlank { query.take(60) }
+        val sessionTitle = snapshot.activeSessionTitle.ifBlank { effectiveQuery.take(60) }
 
         _uiState.update {
             it.copy(
                 draftQuery = "",
+                attachedLabel = null,
+                attachedContext = null,
                 isExecuting = true,
                 errorMessage = null,
                 activeSessionTitle = sessionTitle,
@@ -259,7 +463,7 @@ class OrchestratorViewModel(
                 val result = engine.execute(
                     userId = uid,
                     sessionId = snapshot.activeSessionId,
-                    query = query,
+                    query = engineQuery,
                     examTrack = examTrack,
                     languagePreference = snapshot.languagePreference,
                     appDefaultLanguage = appDefaultLanguage,

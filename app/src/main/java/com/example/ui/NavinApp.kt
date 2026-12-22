@@ -16,21 +16,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.TaskAlt
@@ -96,8 +96,13 @@ import com.example.core.todo.TodoRepeatRule
 import com.example.core.todo.TodoTimeSlot
 import com.example.core.todo.TodoViewModel
 import com.example.core.viewmodel.NavinViewModel
+import com.example.core.localization.AppLanguage
+import com.example.core.orchestrator.NavinAiPendingAction
+import com.example.ui.components.BottomNavItemSpec
 import com.example.ui.components.LanguagePickerSheet
+import com.example.ui.components.NavinBottomBar
 import com.example.ui.components.NotificationsSheet
+import com.example.ui.components.RecallLiveSnapshot
 import com.example.ui.components.ThemePickerSheet
 import com.example.ui.components.moduleIcon
 import com.example.ui.life.VoiceCaptureDialog
@@ -214,19 +219,20 @@ fun NavinApp(viewModel: NavinViewModel) {
     }
 
     // Mode-adaptive 5-tab mobile bottom navigation bar
+    // New Study Order: હોમ | પ્રેક્ટિસ | Navin AI (center elevated) | સિલેબસ | પ્રોફાઇલ
     val studyTabs = listOf(
-        NavTabSpec(AppTab.HOME, ROUTE_HOME, copy.navHome, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
-        NavTabSpec(AppTab.AI_HUB, ROUTE_AI_HUB, copy.navAiHub, Icons.Rounded.Hub, Icons.Outlined.Hub),
-        NavTabSpec(AppTab.PRACTICE, ROUTE_PRACTICE, copy.navPractice, Icons.Rounded.Quiz, Icons.Outlined.Quiz),
-        NavTabSpec(AppTab.SYLLABUS, ROUTE_SYLLABUS, copy.navSyllabus, Icons.Rounded.Checklist, Icons.Outlined.Checklist),
-        NavTabSpec(AppTab.PROFILE, ROUTE_PROFILE, copy.navProfile, Icons.Rounded.Person, Icons.Outlined.Person)
+        BottomNavItemSpec(ROUTE_HOME, copy.navHome, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
+        BottomNavItemSpec(ROUTE_PRACTICE, copy.navPractice, Icons.Rounded.Quiz, Icons.Outlined.Quiz),
+        BottomNavItemSpec(ROUTE_AI_HUB, copy.navAiHub, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, isProminentCenter = true),
+        BottomNavItemSpec(ROUTE_SYLLABUS, copy.navSyllabus, Icons.Rounded.Checklist, Icons.Outlined.Checklist),
+        BottomNavItemSpec(ROUTE_PROFILE, copy.navProfile, Icons.Rounded.Person, Icons.Outlined.Person)
     )
     val lifeTabs = listOf(
-        NavTabSpec(AppTab.HOME, ROUTE_LIFE_HOME, lifeCopy.navLifeHome, Icons.Rounded.WbSunny, Icons.Outlined.WbSunny),
-        NavTabSpec(AppTab.AI_HUB, ROUTE_TODO, lifeCopy.navTasks, Icons.Rounded.TaskAlt, Icons.Outlined.TaskAlt),
-        NavTabSpec(AppTab.PRACTICE, ROUTE_WELLNESS, lifeCopy.navWellness, Icons.Rounded.Favorite, Icons.Outlined.FavoriteBorder),
-        NavTabSpec(AppTab.SYLLABUS, ROUTE_FINANCE, lifeCopy.navFinance, Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
-        NavTabSpec(AppTab.PROFILE, ROUTE_CALENDAR, lifeCopy.navMore, Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth)
+        BottomNavItemSpec(ROUTE_LIFE_HOME, lifeCopy.navLifeHome, Icons.Rounded.WbSunny, Icons.Outlined.WbSunny),
+        BottomNavItemSpec(ROUTE_TODO, lifeCopy.navTasks, Icons.Rounded.TaskAlt, Icons.Outlined.TaskAlt),
+        BottomNavItemSpec(ROUTE_WELLNESS, lifeCopy.navWellness, Icons.Rounded.Favorite, Icons.Outlined.FavoriteBorder, isProminentCenter = true),
+        BottomNavItemSpec(ROUTE_FINANCE, lifeCopy.navFinance, Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
+        BottomNavItemSpec(ROUTE_CALENDAR, lifeCopy.navMore, Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth)
     )
     val tabs = if (lifeState.appMode == AppMode.LIFE) lifeTabs else studyTabs
 
@@ -313,40 +319,11 @@ fun NavinApp(viewModel: NavinViewModel) {
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
                     if (showChrome && !useRail) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 3.dp,
-                            modifier = Modifier.navigationBarsPadding()
-                        ) {
-                            tabs.forEach { spec ->
-                                val selected = currentRoute == spec.route
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navigateToTab(spec.route) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) spec.selectedIcon else spec.unselectedIcon,
-                                            contentDescription = spec.label
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = spec.label,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = navinColors.onGoldContainer,
-                                        selectedTextColor = MaterialTheme.colorScheme.onBackground,
-                                        indicatorColor = navinColors.goldContainer,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
-                                    modifier = Modifier.testTag("nav_tab_${spec.route}")
-                                )
-                            }
-                        }
+                        NavinBottomBar(
+                            items = tabs,
+                            currentRoute = currentRoute,
+                            onSelect = ::navigateToTab
+                        )
                     }
                 }
             ) { innerPadding ->
@@ -397,6 +374,9 @@ fun NavinApp(viewModel: NavinViewModel) {
                                 val todayEpoch = RecallScheduler.todayEpochDay()
                                 val dueCount = recallState.items.count { it.nextDueEpochDay <= todayEpoch }
                                 val countdownBadge = RecallScheduler.formatCountdownBadge(recallState.config.examDateEpochDay, todayEpoch)
+                                val focusMinutesToday = recallState.sessions
+                                    .filter { !it.isBreak && it.dateEpochDay == todayEpoch }
+                                    .sumOf { it.durationSeconds / 60 }
                                 val todayTodos = todoState.items.filter {
                                     it.horizonEnum == TodoHorizon.DAILY && it.dueDateEpochDay == todayEpoch
                                 }
@@ -413,7 +393,13 @@ fun NavinApp(viewModel: NavinViewModel) {
                                     onOpenModule = ::openModule,
                                     onOpenAgent = ::openAgent,
                                     onOpenSettingsTab = { navigateToTab(ROUTE_PROFILE) },
+                                    onOpenNavinAi = { navigateToTab(ROUTE_AI_HUB) },
                                     onOpenSmartRecall = { navController.navigate(ROUTE_RECALL) },
+                                    onOpenFocusTimer = {
+                                        recallViewModel.selectTab(RecallTab.FOCUS)
+                                        navController.navigate(ROUTE_RECALL)
+                                    },
+                                    focusMinutesToday = focusMinutesToday,
                                     recallDueCount = dueCount,
                                     recallStreakDays = recallState.streakDays,
                                     recallCountdownBadge = countdownBadge,
@@ -519,15 +505,165 @@ fun NavinApp(viewModel: NavinViewModel) {
                                 )
                             }
                             composable(ROUTE_AI_HUB) {
+                                val todayEpoch = RecallScheduler.todayEpochDay()
+                                val dueToday = recallState.items.count { it.nextDueEpochDay == todayEpoch }
+                                val missed = recallState.items.count { it.nextDueEpochDay < todayEpoch }
+                                val countdownBadge = RecallScheduler.formatCountdownBadge(
+                                    recallState.config.examDateEpochDay,
+                                    todayEpoch
+                                )
+                                val recallSnap = RecallLiveSnapshot(
+                                    dueToday = dueToday,
+                                    missedCount = missed,
+                                    streakDays = recallState.streakDays,
+                                    countdownBadge = countdownBadge
+                                )
                                 AgentsHubScreen(
                                     state = state,
+                                    orchState = orchState,
+                                    recallSnapshot = recallSnap,
                                     onOpenLanguageSheet = { viewModel.setLanguageSheetVisible(true) },
                                     onCycleTheme = { viewModel.cycleQuickTheme() },
                                     onOpenNotifications = { viewModel.setNotificationSheetVisible(true) },
                                     onOpenMenu = ::openDrawer,
                                     onSelectCategory = viewModel::selectAgentCategory,
                                     onOpenAgent = ::openAgent,
-                                    onOpenSmartRecall = { navController.navigate(ROUTE_RECALL) }
+                                    onOpenSmartRecall = { navController.navigate(ROUTE_RECALL) },
+                                    onAuthResult = ::handleAuthResult,
+                                    onLanguagePrefChange = orchestratorViewModel::setLanguagePreference,
+                                    onDraftChange = orchestratorViewModel::updateDraft,
+                                    onSendQuery = { override ->
+                                        orchestratorViewModel.sendQuery(
+                                            examTrack = state.examTrack,
+                                            appDefaultLanguage = state.language,
+                                            preferredModelId = state.selectedModel.id,
+                                            overrideQuery = override
+                                        )
+                                    },
+                                    onNewSession = orchestratorViewModel::startNewSession,
+                                    onOpenHistory = { orchestratorViewModel.setHistorySheetVisible(true) },
+                                    onDismissHistory = { orchestratorViewModel.setHistorySheetVisible(false) },
+                                    onSelectSession = orchestratorViewModel::openSession,
+                                    onDeleteSession = orchestratorViewModel::deleteSession,
+                                    onVoiceStatus = orchestratorViewModel::setVoiceListening,
+                                    onVoiceTranscript = orchestratorViewModel::appendVoiceTranscript,
+                                    onClearError = orchestratorViewModel::clearError,
+                                    onAttachPdf = { uri ->
+                                        orchestratorViewModel.attachPdfFromUri(context, uri, state.language)
+                                    },
+                                    onAttachImage = { uri ->
+                                        orchestratorViewModel.attachImageFromUri(context, uri, state.language)
+                                    },
+                                    onClearAttachment = orchestratorViewModel::clearAttachment,
+                                    onConfirmAction = { card ->
+                                        val act = card.action
+                                        val today = RecallScheduler.todayEpochDay()
+                                        val msg = when (act) {
+                                            is NavinAiPendingAction.AddTodo -> {
+                                                todoViewModel.saveTodo(
+                                                    existingId = null,
+                                                    title = act.title,
+                                                    notes = "Added from Navin AI Chat",
+                                                    horizon = TodoHorizon.DAILY,
+                                                    timeSlot = TodoTimeSlot.ANYTIME,
+                                                    scheduledTime = "",
+                                                    priority = TodoPriority.MEDIUM,
+                                                    energyLevel = TodoEnergyLevel.HIGH_FOCUS,
+                                                    subjectTag = act.subject,
+                                                    category = "Reading",
+                                                    estimatedMinutes = act.estimatedMinutes,
+                                                    dueDateEpochDay = act.dueEpochDay,
+                                                    reminderTime = "",
+                                                    repeatRule = TodoRepeatRule.NONE,
+                                                    subTasks = emptyList(),
+                                                    isTopThree = false
+                                                )
+                                                when (state.language) {
+                                                    AppLanguage.GU -> "To-Do માં \"${act.title}\" ઉમેરાઈ ગયું."
+                                                    AppLanguage.HI -> "To-Do में \"${act.title}\" जोड़ दिया गया।"
+                                                    AppLanguage.EN -> "Added \"${act.title}\" to To-Do."
+                                                }
+                                            }
+                                            is NavinAiPendingAction.AddRecallTopic -> {
+                                                recallViewModel.addTopic(
+                                                    subject = act.subject,
+                                                    title = act.title,
+                                                    pagesCount = 0,
+                                                    estimatedMinutes = act.estimatedMinutes,
+                                                    notes = "Added from Navin AI Chat",
+                                                    sourceType = "manual"
+                                                )
+                                                when (state.language) {
+                                                    AppLanguage.GU -> "Smart Recall (R1) માં \"${act.title}\" ઉમેરાઈ ગયું."
+                                                    AppLanguage.HI -> "Smart Recall (R1) में \"${act.title}\" जोड़ दिया गया।"
+                                                    AppLanguage.EN -> "Added \"${act.title}\" to Smart Recall (R1)."
+                                                }
+                                            }
+                                            is NavinAiPendingAction.StartFocus -> {
+                                                recallViewModel.startFocusForTask(
+                                                    todoId = act.id,
+                                                    title = act.title,
+                                                    subject = act.subject,
+                                                    category = "Focus",
+                                                    estimatedMinutes = act.minutes
+                                                )
+                                                when (state.language) {
+                                                    AppLanguage.GU -> "${act.minutes} મિનિટનું Focus Timer શરૂ થયું."
+                                                    AppLanguage.HI -> "${act.minutes} मिनट का Focus Timer शुरू हुआ।"
+                                                    AppLanguage.EN -> "Started ${act.minutes}m Focus Timer."
+                                                }
+                                            }
+                                            is NavinAiPendingAction.AddExpense -> {
+                                                lifeViewModel.addFinanceTx(
+                                                    txType = FinanceTxType.EXPENSE,
+                                                    amount = act.amount,
+                                                    category = act.category,
+                                                    paymentMode = "UPI",
+                                                    dateEpochDay = today,
+                                                    note = act.note
+                                                )
+                                                when (state.language) {
+                                                    AppLanguage.GU -> "₹${act.amount.toInt()} ખર્ચ (${act.category}) સાચવાઈ ગયો."
+                                                    AppLanguage.HI -> "₹${act.amount.toInt()} खर्च (${act.category}) सहेजा गया।"
+                                                    AppLanguage.EN -> "Saved ₹${act.amount.toInt()} expense (${act.category})."
+                                                }
+                                            }
+                                            is NavinAiPendingAction.AddDutyNote -> {
+                                                lifeViewModel.addFieldDiary(
+                                                    dateEpochDay = today,
+                                                    location = act.location,
+                                                    activityNote = act.note,
+                                                    isLeaveDay = false,
+                                                    leaveType = "",
+                                                    photoUri = ""
+                                                )
+                                                when (state.language) {
+                                                    AppLanguage.GU -> "ડ્યુટી / ફિલ્ડ નોટ સાચવાઈ ગઈ."
+                                                    AppLanguage.HI -> "ड्यूटी / फील्ड नोट सहेजा गया।"
+                                                    AppLanguage.EN -> "Duty / Field diary note saved."
+                                                }
+                                            }
+                                            is NavinAiPendingAction.RevisionCheck -> ""
+                                        }
+                                        orchestratorViewModel.markActionCardConfirmed(act.id, msg)
+                                    },
+                                    onDismissAction = orchestratorViewModel::dismissActionCard,
+                                    onOpenActionTarget = { act ->
+                                        when (act) {
+                                            is NavinAiPendingAction.AddTodo -> navController.navigate(ROUTE_TODO)
+                                            is NavinAiPendingAction.AddRecallTopic,
+                                            is NavinAiPendingAction.RevisionCheck -> {
+                                                recallViewModel.selectTab(RecallTab.TODAY)
+                                                navController.navigate(ROUTE_RECALL)
+                                            }
+                                            is NavinAiPendingAction.StartFocus -> {
+                                                recallViewModel.selectTab(RecallTab.FOCUS)
+                                                navController.navigate(ROUTE_RECALL)
+                                            }
+                                            is NavinAiPendingAction.AddExpense -> navController.navigate(ROUTE_FINANCE)
+                                            is NavinAiPendingAction.AddDutyNote -> navController.navigate(ROUTE_DUTY)
+                                        }
+                                    }
                                 )
                             }
                             composable(ROUTE_PRACTICE) {
